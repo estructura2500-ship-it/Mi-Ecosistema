@@ -7,5 +7,5 @@ window.PERSONAL_APPS = [
   { id:'patinaje', name:'Patinaje', category:'Patinaje artístico y slalom', description:'Habilidades, objetivos, notas e historial.', icon:'✳', color:'#dd8292', href:'apps/patinaje/cloud.html' },
   { id:'atlas-fisioterapia', name:'ATLAS Fisioterapia', category:'Movimiento y recuperación', description:'Atlas de movilidad, fuerza y rehabilitación.', icon:'✺', color:'#9ed0a4', href:'apps/atlas-fisioterapia/index.html' },
   { id:'brasa', name:'BRASA', category:'Asados y tiempo libre', description:'Compras, invitados, tareas, películas, viajes y calendario.', icon:'✹', color:'#e5b872', href:'apps/brasa/index.html' },
-  { id:'piano-hero', name:'Piano Hero IA', category:'Música y piano', description:'Juego de ritmo con reconocimiento polifónico Onsets & Frames, teclado configurable y velocidades de práctica.', icon:'♫', color:'#47e4f3', href:'apps/piano-hero/index.html' }
+  { id:'piano-hero', name:'Piano Hero IA', category:'Música y piano', description:'Juego de ritmo con detector propio, aprendizaje de timbre, teclado configurable y velocidades de práctica.', icon:'♫', color:'#47e4f3', href:'apps/piano-hero/index.html?v=6' }
 ];
