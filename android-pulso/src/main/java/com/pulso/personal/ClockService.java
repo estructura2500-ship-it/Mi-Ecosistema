@@ -54,7 +54,7 @@ public class ClockService extends Service{
  JSONObject clock(String k){JSONObject s=MainActivity.state;return s==null?null:s.optJSONObject(k);}
  boolean fresh(){return MainActivity.current.get()!=null&&MainActivity.stateAt>0&&SystemClock.elapsedRealtime()-MainActivity.stateAt<7000;}
  void command(String action,String kind,int min){MainActivity a=MainActivity.current.get();if(!fresh()||a==null||!a.send(action,kind,min))Toast.makeText(this,"Abre PULSO para recuperar la conexión",Toast.LENGTH_SHORT).show();}
- void open(String action,String kind){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("action",action).putExtra("kind",kind));}
+ void open(String action,String kind){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("action",action).putExtra("kind",kind).putExtra("overlayToken",MainActivity.OVERLAY_TOKEN));}
  long elapsed(JSONObject t){long e=t.optLong("elapsed");if(t.optBoolean("running"))e+=Math.max(0,(System.currentTimeMillis()-t.optLong("startedAt"))/1000);return Math.max(0,e);}
  String fmt(long e){return String.format(Locale.US,"%02d:%02d:%02d",e/3600,e/60%60,e%60);}
  JSONObject activeTask(JSONObject t){if(t==null||MainActivity.state==null)return null;JSONArray tasks=MainActivity.state.optJSONArray("tasks");if(tasks!=null)for(int i=0;i<tasks.length();i++){JSONObject x=tasks.optJSONObject(i);if(x!=null&&x.optString("id").equals(t.optString("taskId"))&&x.optString("date").equals(t.optString("date")))return x;}return null;}
