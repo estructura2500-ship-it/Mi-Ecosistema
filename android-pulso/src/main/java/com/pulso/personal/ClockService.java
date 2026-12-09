@@ -48,7 +48,7 @@ public class ClockService extends Service{
  LinearLayout clockRow(boolean watch){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(3),dp(3),dp(3));row.setBackground(bg(watch?0xff122d35:0xff142842,watch?0xff588f88:0xff5b8fe3));
   LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);TextView value=label("00:00:00",18);value.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);TextView title=label(watch?"Cronómetro general":"Actividad",10);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);left.addView(value);left.addView(title);row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
   String kind=watch?"stopwatch":"timer";if(!watch){row.addView(btn("◎",()->{expanded=!expanded;structure="";paint();}));row.addView(btn("+5",()->command("extend-timer",kind,5)));}
-  Button pause=btn("Ⅱ",()->{JSONObject s=clock(kind);if(s!=null)command(s.optBoolean("running")?"pause-session":"resume-session",kind,0);});row.addView(pause);row.addView(btn("✓",()->open("finish-session",kind)));
+  Button pause=btn("Ⅱ",()->{JSONObject s=clock(kind);if(s!=null)command(s.optBoolean("running")?"pause-session":"resume-session",kind,0);});row.addView(pause);Button release=btn("↪",()->command("release-session",kind,0));release.setContentDescription("Guardar tiempo y liberar reloj");release.setTooltipText("Guardar y liberar");row.addView(release);row.addView(btn("✓",()->open("finish-session",kind)));
   if(watch){watchValue=value;watchTitle=title;pauseWatch=pause;}else{timerValue=value;timerTitle=title;pauseTimer=pause;}return row;
  }
  JSONObject clock(String k){JSONObject s=MainActivity.state;return s==null?null:s.optJSONObject(k);}
