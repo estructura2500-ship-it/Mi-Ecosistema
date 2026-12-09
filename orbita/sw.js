@@ -1,0 +1,7 @@
+const CACHE='orbita-mobile-shell-v1',FILES=['./','./index.html','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('orbita-mobile-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url),scope=new URL(self.registration.scope);if(u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
+if(e.request.method==='POST'&&u.pathname===scope.pathname+'share'){e.respondWith((async()=>{try{const f=await e.request.formData(),q=new URLSearchParams();for(const k of ['title','text','url']){const v=f.get(k);if(typeof v==='string')q.set(k,v.slice(0,12000))}return Response.redirect(new URL('./index.html#share?'+q.toString(),scope).href,303)}catch{return Response.redirect(new URL('./index.html',scope).href,303)}})());return}
+if(e.request.method!=='GET')return;
+e.respondWith(fetch(e.request).then(r=>{if(r.ok&&FILES.some(p=>new URL(p,scope).pathname===u.pathname)&&!u.search){const copy=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)))}return r}).catch(async()=>{const c=await caches.open(CACHE);return await c.match(e.request)|| (e.request.mode==='navigate'?await c.match(new URL('./index.html',scope).href):null)||new Response('Sin conexión',{status:503})}))});

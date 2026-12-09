@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const APP_KEYS = {
+    orbita: ['orbita-mobile-v1'],
     brasa: ['brasa_eventos_tiempo_libre_multitema_v2'],
     basketbrain: ['basquetbrain_v1'],
     pulso: ['pulso_life_os_v2_datos_migrados_20261110'],
@@ -233,7 +234,7 @@
         target.textContent='Consultando el estado de tu almacenamiento privado…';
         try{
           const rows=await api('/rest/v1/app_snapshots?select=app_id,revision,updated_at&order=app_id.asc',{auth:true});
-          const known=[['brasa','BRASA'],['basketbrain','Basketbrain'],['juego-de-honor','Juego de Honor'],['pulso','PULSO'],['calistenia','Calistenia'],['patinaje','Patinaje'],['atlas-fisioterapia','ATLAS Fisioterapia']];
+          const known=[['orbita','ÓRBITA móvil'],['brasa','BRASA'],['basketbrain','Basketbrain'],['juego-de-honor','Juego de Honor'],['pulso','PULSO'],['calistenia','Calistenia'],['patinaje','Patinaje'],['atlas-fisioterapia','ATLAS Fisioterapia']];
           const map=new Map((rows||[]).map(row=>[row.app_id,row]));
           target.innerHTML='<p class="ecs-muted">Solo se muestran tus registros. Las aplicaciones sin copia en la nube continúan guardando datos locales hasta que las abras e inicies sesión.</p>'+known.map(([key,label])=>{
             const entry=map.get(key);
