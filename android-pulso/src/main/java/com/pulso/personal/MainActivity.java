@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
  Runnable poll=new Runnable(){public void run(){
   if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)){
    installListener();
-   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();}}}catch(Exception ignored){}});
+   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();consumeIntent(getIntent());}}}catch(Exception ignored){}});
    if(resumed&&SystemClock.elapsedRealtime()-lastSync>20000){lastSync=SystemClock.elapsedRealtime();web.evaluateJavascript("if(window.EcosistemaCloud?.connected())window.EcosistemaCloud.sync()",null);}
   }
   handler.postDelayed(this,1000);
@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
  @Override protected void onPause(){resumed=false;super.onPause();}
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);consumeIntent(i);}
- void consumeIntent(Intent i){if(!ready||i==null)return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){i.removeExtra("action");i.removeExtra("kind");if("finish-session".equals(action))send(action,kind,0);else if("open-task".equals(action))navigate("plan");}}
+ void consumeIntent(Intent i){if(!ready||i==null)return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if("finish-session".equals(action)&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
  boolean send(String action,String kind,int minutes){if(!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
   JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action",action).put("kind",kind).put("minutes",minutes);
   web.evaluateJavascript("window.postMessage("+cmd.toString()+",location.origin)",null);return true;
