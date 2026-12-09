@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "PULSO · Relojes y plan diario",
+  "short_name": "PULSO",
+  "description": "Temporizador de tareas, cronómetro general y planificación personal.",
+  "lang": "es-CO",
+  "start_url": "./index.html?view=relojes",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080f1d",
+  "theme_color": "#080f1d",
+  "icons": [
+    {
+      "src": "./pulso-icon.svg",
+      "sizes": "any 192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Plan del día",
+      "url": "./index.html?view=plan"
+    },
+    {
+      "name": "Relojes",
+      "url": "./index.html?view=relojes"
+    }
+  ]
+}
