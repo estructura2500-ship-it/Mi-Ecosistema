@@ -594,13 +594,33 @@ document.addEventListener('click',async e=>{
  }
 });
 
-function publishPulsoStateV2(){
+function updatePulsoTaskObjective(command){
+ const requestId=String(command.requestId||'').slice(0,100);
+ const reply=(ok,error='')=>publishPulsoStateV2({requestId,ok,error});
+ const date=String(command.date||''),id=String(command.id||'');
+ const task=/^\d{4}-\d{2}-\d{2}$/.test(date)?dayTasks(date).find(t=>t.id===id):null;
+ if(!requestId||!task){reply(false,'No se encontró la actividad. Actualiza PULSO.');return;}
+ if(typeof command.objective!=='string'||command.objective.length>120){reply(false,'El objetivo admite hasta 120 caracteres.');return;}
+ if(document.getElementById('modal-wrap').classList.contains('visible')){reply(false,'Cierra el diálogo abierto en PULSO antes de editar.');return;}
+ const old=String(task.objective||'');
+ if(typeof command.previousObjective!=='string'||old!==command.previousObjective){reply(false,'El objetivo cambió en PULSO. Vuelve a abrir el editor.');return;}
+ const value=command.objective.trim();
+ const active=db.timer?.taskId===id&&db.timer?.date===date?db.timer:null;
+ const oldTimer=active?.objective;
+ task.objective=value;if(active)active.objective=value;
+ save();
+ if(!storageOK){task.objective=old;if(active)active.objective=oldTimer;reply(false,'No se pudo guardar en el navegador.');return;}
+ render();reply(true);toast('Objetivo actualizado');
+}
+
+function publishPulsoStateV2(objectiveEdit=null){
  const summarize=(t,kind)=>t?{kind,title:kind==='timer'?String(t.title||'Temporizador'): 'Cronómetro general',
  running:!!t.running,elapsed:num(t.elapsed),startedAt:num(t.startedAt),goalSeconds:kind==='timer'?num(t.goalSeconds):0,
  taskId:kind==='timer'?(t.taskId||null):null,area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
  const state={version:2,date:nowDate(),sessionView:db.settings.sessionView||'timer',
  timer:summarize(db.timer,'timer'),stopwatch:summarize(db.stopwatch,'stopwatch'),
- tasks:dayTasks(nowDate()).map(t=>({id:t.id,title:t.title,area:t.area,estimate:num(t.estimate),done:!!t.done,required:!!t.required}))};
+ tasks:[...new Set([nowDate(),db.timer?.date].filter(Boolean))].flatMap(date=>dayTasks(date).filter(t=>date===nowDate()||t.id===db.timer?.taskId).map(t=>({id:t.id,date,title:t.title,objective:String(t.objective||''),area:t.area,estimate:num(t.estimate),done:!!t.done,required:!!t.required})))};
+ if(objectiveEdit)state.objectiveEdit=objectiveEdit;
  try{window.postMessage({source:'PULSO_APP_TIMER_V2',state},location.origin)}catch(e){}
 }
 /* Optional native always-on-top picture-in-picture window (desktop browsers supporting Document PiP).
@@ -769,6 +789,7 @@ window.addEventListener('message',ev=>{
  if(ev.source!==window||ev.origin!==location.origin||ev.data?.source!=='PULSO_FLOAT_EXTENSION_V2')return;
  const a=ev.data.action,k=ev.data.kind==='stopwatch'?'stopwatch':'timer';
  if(a==='request-state'){publishPulsoStateV2();return}
+ if(a==='update-task-objective'){updatePulsoTaskObjective(ev.data);return}
  if(a==='toggle-task'){
   const task=dayTasks(nowDate()).find(t=>t.id===ev.data.id);
   if(task){
