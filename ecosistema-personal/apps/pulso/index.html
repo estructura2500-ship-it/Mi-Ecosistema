@@ -289,7 +289,7 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 </style>
 </head>
 <body>
-<div id="shell" class="app"><aside class="side"><div class="brand"><div class="brandmark"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h7l4-10 5 18 3-8h5" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>PULSO<span style="color:var(--red)">.</span></strong><small>Skill Lab · Life OS</small></div></div><div class="side-label">Tu espacio</div><nav class="nav" id="sidebar"></nav><div class="side-bottom"><div class="levelcard"><div class="tiny">TU PROGRESO · XP</div><strong id="side-level">Nivel 1 · Inicio</strong><div class="levelbar"><i id="side-xp"></i></div><div class="tiny" id="side-xp-sub" style="margin-top:7px">0 / 250 XP</div></div><div class="side-foot">Tus datos quedan en este navegador. Haz respaldos periódicos.</div></div></aside><main class="main"><header class="topbar"><div><h1 id="page-title">Mi día</h1><div class="subheading" id="page-subtitle">Un espacio para decidir, actuar y mejorar.</div><span style="font-size:10px;color:var(--muted);letter-spacing:.04em" title="Versión de la ficha de actividades">PULSO · V9.3 · Agenda cronológica</span></div><div class="top-actions"><div class="date-nav"><button data-action="prevDate" aria-label="Día anterior">‹</button><input type="date" id="main-date" aria-label="Fecha del plan"><button data-action="nextDate" aria-label="Día siguiente">›</button></div><button class="btn ghost small" data-action="goToday">Hoy</button><button class="btn primary small" data-action="newTask">＋ Tarea</button><button class="btn ghost small" data-action="startTimer" title="Iniciar sesión libre de 15 minutos">⏱ Timer</button><button class="btn ghost small" data-action="startGeneralStopwatch" title="Cronómetro independiente">⏱ Cronómetro</button><button type="button" class="btn ghost small" data-page="relojes">◷ Relojes</button><button type="button" class="btn ghost small" data-action="pulsoAccount">☁ Mi cuenta</button><button type="button" class="btn ghost small" data-action="exportJSON">↓ Respaldo</button></div></header><div id="content"></div></main><nav class="mobile-nav" id="mobile-nav"></nav></div>
+<div id="shell" class="app"><aside class="side"><div class="brand"><div class="brandmark"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h7l4-10 5 18 3-8h5" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>PULSO<span style="color:var(--red)">.</span></strong><small>Skill Lab · Life OS</small></div></div><div class="side-label">Tu espacio</div><nav class="nav" id="sidebar"></nav><div class="side-bottom"><div class="levelcard"><div class="tiny">TU PROGRESO · XP</div><strong id="side-level">Nivel 1 · Inicio</strong><div class="levelbar"><i id="side-xp"></i></div><div class="tiny" id="side-xp-sub" style="margin-top:7px">0 / 250 XP</div></div><div class="side-foot">Tus datos quedan en este navegador. Haz respaldos periódicos.</div></div></aside><main class="main"><header class="topbar"><div><h1 id="page-title">Mi día</h1><div class="subheading" id="page-subtitle">Un espacio para decidir, actuar y mejorar.</div><span style="font-size:10px;color:var(--muted);letter-spacing:.04em" title="Versión de la ficha de actividades">PULSO · V9.4 · Agenda y sesiones</span></div><div class="top-actions"><div class="date-nav"><button data-action="prevDate" aria-label="Día anterior">‹</button><input type="date" id="main-date" aria-label="Fecha del plan"><button data-action="nextDate" aria-label="Día siguiente">›</button></div><button class="btn ghost small" data-action="goToday">Hoy</button><button class="btn primary small" data-action="newTask">＋ Tarea</button><button class="btn ghost small" data-action="startTimer" title="Iniciar sesión libre de 15 minutos">⏱ Timer</button><button class="btn ghost small" data-action="startGeneralStopwatch" title="Cronómetro independiente">⏱ Cronómetro</button><button type="button" class="btn ghost small" data-page="relojes">◷ Relojes</button><button type="button" class="btn ghost small" data-action="pulsoAccount">☁ Mi cuenta</button><button type="button" class="btn ghost small" data-action="exportJSON">↓ Respaldo</button></div></header><div id="content"></div></main><nav class="mobile-nav" id="mobile-nav"></nav></div>
 <div id="modal-wrap" class="modal-wrap"><div id="modal" class="modal" role="dialog" aria-modal="true"></div></div><div id="timer-dock" class="timer-dock"></div><div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
 <script>
 (() => { 'use strict';
@@ -516,7 +516,7 @@ function quickLog(id){let t=taskFromId(id);if(!t)return;let inp=document.querySe
 function timerElapsed(){let t=db.timer;if(!t)return 0;return num(t.elapsed)+(t.running?Math.max(0,Math.floor((Date.now()-t.startedAt)/1000)):0)}
 function startTimer(taskId=null, goalMinutes=null){
  if(ui.date!==nowDate()){toast('El temporizador funciona para hoy. Cambia al día actual.');return}
- if(db.timer){toast('Ya hay un temporizador activo. Detén ese registro primero.');return}
+ if(db.timer){if(db.timer.running){toast('Pausa o guarda el temporizador actual antes de iniciar otro.');return}if(!releasePulsoSession('timer',true))return;}
  const task=taskId?taskFromId(taskId):null;
  const minutes=Math.min(240,Math.max(1,Number(goalMinutes)||Number(task?.estimate)||15));
  db.timer={taskId:task?.id||null,area:task?.area||'Estructura',objective:task?.objective||'',title:task?.title||'Sesión libre',date:nowDate(),running:true,elapsed:0,startedAt:Date.now(),goalSeconds:Math.round(minutes*60),displayMode:'countdown',goalAlerted:false};
@@ -581,7 +581,7 @@ function generalStopwatchElapsed(){
  return Math.max(0,num(t.elapsed)+(t.running?Math.floor(Math.max(0,Date.now()-num(t.startedAt))/1000):0));
 }
 function startGeneralStopwatch(){
- if(db.stopwatch){toast('El cronómetro general ya está activo.');return}
+ if(db.stopwatch){if(db.stopwatch.running){toast('El cronómetro general ya está activo.');return}if(!releasePulsoSession('stopwatch',true))return;}
  db.stopwatch={title:'Cronómetro general',area:'Estructura',date:nowDate(),running:true,elapsed:0,startedAt:Date.now()};
  save();updateTimerDock();toast('Cronómetro general iniciado');
 }
@@ -594,6 +594,21 @@ function saveGeneralStopwatch(){
  db.sessions.push({id:aid(),date:t.date||nowDate(),taskId:null,area:t.area||'Estructura',objective:'',title:'Cronómetro general',seconds:Math.max(1,seconds),note:'',kind:'stopwatch',createdAt:new Date().toISOString()});
  db.stopwatch=null;save();render();toast('Cronómetro guardado');
 }
+// Save one elapsed segment, free the clock, never complete the task.
+function releasePulsoSession(kind,quiet=false){
+ if(!['timer','stopwatch'].includes(kind))return false;
+ const t=db[kind];if(!t)return true;
+ if(document.getElementById('modal-wrap').classList.contains('visible')){toast('Cierra el diálogo abierto antes de guardar y liberar el reloj.');return false;}
+ const seconds=Math.max(0,Math.floor(kind==='timer'?timerElapsed():generalStopwatchElapsed()));
+ const record=seconds>0?{id:aid(),date:t.date||nowDate(),taskId:kind==='timer'?(t.taskId||null):null,area:t.area||'Estructura',objective:kind==='timer'?(t.objective||''):'',title:kind==='timer'?(t.title||'Sesión libre'):'Cronómetro general',seconds,nonProductiveSeconds:0,startTime:'',note:'',kind,createdAt:new Date().toISOString()}:null;
+ if(record)db.sessions.push(record);
+ db[kind]=null;save();
+ if(!storageOK){db[kind]=t;if(record)db.sessions.pop();updateTimerDock();return false;}
+ render();
+ if(!quiet)toast(seconds?'Tiempo guardado: '+clockFmt(seconds)+' · reloj libre':'Reloj liberado sin tiempo transcurrido');
+ return true;
+}
+
 function resetPulsoSession(kind){
  if(!db[kind])return;
  if(!confirm('¿Reiniciar '+(kind==='timer'?'este temporizador':'el cronómetro general')+' desde cero?'))return;
@@ -639,7 +654,7 @@ function updateTimerDock(){
     '<option value="60" '+(Math.round(num(t.goalSeconds)/60)===60?'selected':'')+'>60 min</option>'+
     '<option value="custom" '+(![5,15,25,45,60].includes(Math.round(num(t.goalSeconds)/60))?'selected':'')+'>Personalizada…</option></select></label>'+
     '<div class="pulso-classic-menu-row"><button type="button" data-action="extendPulsoTimer" data-minutes="5">+5 min</button><button type="button" data-action="extendPulsoTimer" data-minutes="10">+10 min</button><button type="button" data-action="extendPulsoTimer" data-minutes="15">+15 min</button></div><div class="pulso-classic-menu-row"><button type="button" data-action="resetPulsoTimer">Reiniciar</button>'+
-    '<button type="button" data-action="discardPulsoTimer">Borrar sin guardar</button>'+
+    '<button type="button" data-release-clock="timer">Guardar y liberar</button><button type="button" data-action="discardPulsoTimer">Borrar sin guardar</button>'+
     '<button type="button" data-action="openMiniPiP">↗ Ventana aparte</button></div></div></details></section>');
  }
  if(w){
@@ -653,7 +668,7 @@ function updateTimerDock(){
     '<div class="pulso-classic-menu"><label>Área para registrar la sesión<select id="pulso-stopwatch-area">'+
      db.areas.map(a=>'<option value="'+E(a)+'" '+(a===(w.area||'Estructura')?'selected':'')+'>'+E(a)+'</option>').join('')+
     '</select></label><div class="pulso-classic-menu-row"><button type="button" data-action="resetGeneralStopwatch">Reiniciar</button>'+
-    '<button type="button" data-action="discardGeneralStopwatch">Borrar sin guardar</button></div></div></details></section>');
+    '<button type="button" data-release-clock="stopwatch">Guardar y liberar</button><button type="button" data-action="discardGeneralStopwatch">Borrar sin guardar</button></div></div></details></section>');
  }
  el.innerHTML=parts.join('');
  publishPulsoMiniState();publishPulsoStateV2();
@@ -665,8 +680,8 @@ function renderMobileClocks(){
  const t=db.timer,w=db.stopwatch;
  const tasks=dayTasks(nowDate()).filter(x=>!x.done);
  const btn=(action,label,klass='')=>'<button type="button" class="btn small '+klass+'" data-clock-action="'+action+'">'+label+'</button>';
- const timer=t?'<div class="clock-head"><span class="clock-label">Temporizador de actividad</span><span class="pill">'+(t.running?'En marcha':'Pausado')+'</span></div><div class="clock-number" id="mobile-clock-timer">'+clockFmt(miniTimerRemaining())+'</div><div class="clock-title">'+E(t.title)+'</div><div class="clock-label" id="mobile-clock-elapsed">Transcurrido '+clockFmt(timerElapsed())+'</div><div class="clock-actions">'+btn(t.running?'pause-timer':'resume-timer',t.running?'Pausar':'Continuar')+btn('save-timer','Guardar','primary')+btn('extend-timer','+5 min')+btn('reset-timer','Reiniciar')+btn('discard-timer','Descartar')+'</div>':'<div class="clock-head"><span class="clock-label">Temporizador de actividad</span><span class="pill">Sin iniciar</span></div><div class="clock-number">00:00:00</div><select id="mobile-clock-task" aria-label="Seleccionar tarea"><option value="">Sesión libre · 15 min</option>'+tasks.map(x=>'<option value="'+E(x.id)+'">'+E(x.title)+(x.estimate?' · '+num(x.estimate)+' min':'')+'</option>').join('')+'</select><div class="clock-actions">'+btn('start-timer','Iniciar temporizador','primary')+'</div>';
- const stopwatch=w?'<div class="clock-head"><span class="clock-label">Cronómetro general</span><span class="pill">'+(w.running?'En marcha':'Pausado')+'</span></div><div class="clock-number" id="mobile-clock-stopwatch">'+clockFmt(generalStopwatchElapsed())+'</div><div class="clock-label">Tiempo transcurrido · independiente</div><div class="clock-actions">'+btn(w.running?'pause-stopwatch':'resume-stopwatch',w.running?'Pausar':'Continuar')+btn('save-stopwatch','Guardar','primary')+btn('reset-stopwatch','Reiniciar')+btn('discard-stopwatch','Descartar')+'</div>':'<div class="clock-head"><span class="clock-label">Cronómetro general</span><span class="pill">Sin iniciar</span></div><div class="clock-number">00:00:00</div><div class="clock-label">Independiente de tus tareas</div><div class="clock-actions">'+btn('start-stopwatch','Iniciar cronómetro','primary')+'</div>';
+ const timer=t?'<div class="clock-head"><span class="clock-label">Temporizador de actividad</span><span class="pill">'+(t.running?'En marcha':'Pausado')+'</span></div><div class="clock-number" id="mobile-clock-timer">'+clockFmt(miniTimerRemaining())+'</div><div class="clock-title">'+E(t.title)+'</div><div class="clock-label" id="mobile-clock-elapsed">Transcurrido '+clockFmt(timerElapsed())+'</div><div class="clock-actions">'+btn(t.running?'pause-timer':'resume-timer',t.running?'Pausar':'Continuar')+btn('save-timer','Guardar','primary')+btn('release-timer','Guardar y liberar')+btn('extend-timer','+5 min')+btn('reset-timer','Reiniciar')+btn('discard-timer','Descartar')+'</div>':'<div class="clock-head"><span class="clock-label">Temporizador de actividad</span><span class="pill">Sin iniciar</span></div><div class="clock-number">00:00:00</div><select id="mobile-clock-task" aria-label="Seleccionar tarea"><option value="">Sesión libre · 15 min</option>'+tasks.map(x=>'<option value="'+E(x.id)+'">'+E(x.title)+(x.estimate?' · '+num(x.estimate)+' min':'')+'</option>').join('')+'</select><div class="clock-actions">'+btn('start-timer','Iniciar temporizador','primary')+'</div>';
+ const stopwatch=w?'<div class="clock-head"><span class="clock-label">Cronómetro general</span><span class="pill">'+(w.running?'En marcha':'Pausado')+'</span></div><div class="clock-number" id="mobile-clock-stopwatch">'+clockFmt(generalStopwatchElapsed())+'</div><div class="clock-label">Tiempo transcurrido · independiente</div><div class="clock-actions">'+btn(w.running?'pause-stopwatch':'resume-stopwatch',w.running?'Pausar':'Continuar')+btn('save-stopwatch','Guardar','primary')+btn('release-stopwatch','Guardar y liberar')+btn('reset-stopwatch','Reiniciar')+btn('discard-stopwatch','Descartar')+'</div>':'<div class="clock-head"><span class="clock-label">Cronómetro general</span><span class="pill">Sin iniciar</span></div><div class="clock-number">00:00:00</div><div class="clock-label">Independiente de tus tareas</div><div class="clock-actions">'+btn('start-stopwatch','Iniciar cronómetro','primary')+'</div>';
  return '<div class="pulso-mobile-clocks"><section class="clock-tile">'+timer+'</section><section class="clock-tile general">'+stopwatch+'</section><div class="clock-footer"><button type="button" class="btn small" data-page="plan">Ver plan</button><button type="button" class="btn small" data-action="pulsoAccount">☁ Mi cuenta</button>'+btn('install','Instalar app')+'</div><p class="tagline">Los relojes utilizan tus registros de PULSO. Con la misma cuenta, los cambios se sincronizan cuando hay conexión. En segundo plano el tiempo se calcula al volver; la web no puede flotar sobre otras apps del teléfono.</p></div>';
 }
 function updateMobileClocks(){
@@ -677,14 +692,14 @@ function updateMobileClocks(){
  if(w&&db.stopwatch)w.textContent=clockFmt(generalStopwatchElapsed());
 }
 document.addEventListener('click',async e=>{
- const b=e.target.closest('[data-clock-action]');if(!b)return;
+ const release=e.target.closest('[data-release-clock]');if(release){releasePulsoSession(release.dataset.releaseClock);return;}const b=e.target.closest('[data-clock-action]');if(!b)return;
  const a=b.dataset.clockAction;
  switch(a){
  case 'start-timer':ui.date=nowDate();startTimer(document.getElementById('mobile-clock-task')?.value||null);break;
- case 'pause-timer':timerPause();break;case 'resume-timer':timerResume();break;case 'save-timer':timerEnd();break;case 'extend-timer':extendPulsoTimer(5);break;
+ case 'pause-timer':timerPause();break;case 'resume-timer':timerResume();break;case 'save-timer':timerEnd();break;case 'release-timer':releasePulsoSession('timer');break;case 'extend-timer':extendPulsoTimer(5);break;
  case 'reset-timer':resetPulsoSession('timer');break;case 'discard-timer':discardPulsoSession('timer');break;
  case 'start-stopwatch':startGeneralStopwatch();break;case 'pause-stopwatch':pauseGeneralStopwatch();break;case 'resume-stopwatch':resumeGeneralStopwatch();break;
- case 'save-stopwatch':saveGeneralStopwatch();break;case 'reset-stopwatch':resetPulsoSession('stopwatch');break;case 'discard-stopwatch':discardPulsoSession('stopwatch');break;
+ case 'save-stopwatch':saveGeneralStopwatch();break;case 'release-stopwatch':releasePulsoSession('stopwatch');break;case 'reset-stopwatch':resetPulsoSession('stopwatch');break;case 'discard-stopwatch':discardPulsoSession('stopwatch');break;
  case 'install':if(pulsoInstallPrompt){try{await pulsoInstallPrompt.prompt();}catch(err){toast('Usa el menú del navegador para instalar PULSO.');}pulsoInstallPrompt=null;}else{toast('Abre el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.');}break;
  }
 });
@@ -923,11 +938,12 @@ window.addEventListener('message',ev=>{
   }
   return;
  }
- if(a==='start-timer'){if(!db.timer)startTimer(ev.data.id||null);return}
- if(a==='start-stopwatch'){if(!db.stopwatch)startGeneralStopwatch();return}
+ if(a==='start-timer'){if(!db.timer||!db.timer.running){ui.date=nowDate();startTimer(ev.data.id||null);}return}
+ if(a==='start-stopwatch'){if(!db.stopwatch||!db.stopwatch.running)startGeneralStopwatch();return}
  if(a==='pause-session'){k==='timer'?timerPause():pauseGeneralStopwatch();return}
  if(a==='resume-session'){k==='timer'?timerResume():resumeGeneralStopwatch();return}
  if(a==='finish-session'){k==='timer'?timerEnd():saveGeneralStopwatch();return}
+ if(a==='release-session'){const ok=releasePulsoSession(k);publishPulsoStateV2({requestId:String(ev.data.requestId||''),ok,error:ok?'':'No se pudo liberar el reloj. Revisa PULSO.'});return}
  if(a==='restart-session'){resetPulsoSession(k);return}
  if(a==='discard-session'){discardPulsoSession(k);return}
  if(a==='extend-timer'&&k==='timer'){extendPulsoTimer(ev.data.minutes);return}
