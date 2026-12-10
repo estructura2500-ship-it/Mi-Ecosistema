@@ -88,7 +88,21 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs release-pulso/pulso-android.apk > "$RUNNER_TEMP/pulso-cert.txt"
           grep 'Signer #1 certificate SHA-256 digest:' "$RUNNER_TEMP/pulso-cert.txt" | sed 's/.*: //' > release-pulso/pulso-cert.sha256
           test "$(wc -l < release-pulso/pulso-cert.sha256)" -eq 1
-          grep -Eq '^[a-fA-F0-9]{64}
+          grep -Eq '^[a-fA-F0-9]{64}$' release-pulso/pulso-cert.sha256
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging release-pulso/pulso-android.apk > "$RUNNER_TEMP/pulso-package.txt"
+          grep -F "package: name='com.pulso.personal' versionCode='$PULSO_VERSION_CODE'" "$RUNNER_TEMP/pulso-package.txt"
+          if [[ "$PULSO_SIGNING_MODE" != smoke ]]; then
+            release_status="$(gh api --include "repos/$GITHUB_REPOSITORY/releases/tags/pulso-android-stable" 2>/dev/null | sed -n '1s/^HTTP\/[^ ]* \([0-9]*\).*/\1/p')" || [[ "$release_status" == 404 ]]
+            case "$release_status" in
+              200)
+                gh release download pulso-android-stable --pattern pulso-cert.sha256 --pattern pulso-update.json --dir "$RUNNER_TEMP/previous-cert" --clobber
+                cmp "$RUNNER_TEMP/previous-cert/pulso-cert.sha256" release-pulso/pulso-cert.sha256
+                python3 -c 'import json, os, sys; assert json.load(open(sys.argv[1]))["versionCode"] < int(os.environ["PULSO_VERSION_CODE"]), "versionCode debe aumentar"' "$RUNNER_TEMP/previous-cert/pulso-update.json"
+                ;;
+              404) ;;
+              *) echo "::error::No se pudo verificar la version anterior."; exit 1 ;;
+            esac
+          fi
           python3 - <<'PY'
           import hashlib, json, os, pathlib
           p = pathlib.Path("release-pulso/pulso-android.apk")
@@ -117,49 +131,6 @@ jobs:
             release-pulso/pulso-android.apk
             release-pulso/pulso-cert.sha256
             release-pulso/pulso-update.json
-          if-no-files-found: error
-      - name: Remove temporary key
-        if: always()
-        shell: bash
-        run: rm -f "$RUNNER_TEMP/pulso-signing.p12"
- release-pulso/pulso-cert.sha256
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging release-pulso/pulso-android.apk > "$RUNNER_TEMP/pulso-package.txt"
-          grep -F "package: name='com.pulso.personal' versionCode='$PULSO_VERSION_CODE'" "$RUNNER_TEMP/pulso-package.txt"
-          if [[ "$PULSO_SIGNING_MODE" != smoke ]]; then
-            release_status="$(gh api --include "repos/$GITHUB_REPOSITORY/releases/tags/pulso-android-stable" 2>/dev/null | sed -n '1s/^HTTP\/[^ ]* \([0-9]*\).*/\1/p')" || [[ "$release_status" == 404 ]]
-            case "$release_status" in
-              200)
-                gh release download pulso-android-stable --pattern pulso-cert.sha256 --pattern pulso-update.json --dir "$RUNNER_TEMP/previous-cert" --clobber
-                cmp "$RUNNER_TEMP/previous-cert/pulso-cert.sha256" release-pulso/pulso-cert.sha256
-                python3 -c 'import json, os, sys; assert json.load(open(sys.argv[1]))["versionCode"] < int(os.environ["PULSO_VERSION_CODE"]), "versionCode debe aumentar"' "$RUNNER_TEMP/previous-cert/pulso-update.json"
-                ;;
-              404) ;;
-              *) echo "::error::No se pudo verificar la version anterior."; exit 1 ;;
-            esac
-          fi
-          python3 - <<'PY'
-          import hashlib, json, os, pathlib
-          p = pathlib.Path("release-pulso/pulso-android.apk")
-          metadata = {"versionCode": int(os.environ["PULSO_VERSION_CODE"]), "versionName": os.environ["PULSO_VERSION_NAME"], "size": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "notes": "Nueva versión de PULSO Android. Mejoras y correcciones de la aplicación."}
-          pathlib.Path("release-pulso/pulso-update.json").write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
-          PY
-      - name: Publish stable update
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! gh release view pulso-android-stable >/dev/null 2>&1; then
-            gh release create pulso-android-stable --target "$GITHUB_SHA" --title "PULSO Android estable" --notes "Canal de actualizaciones firmadas de PULSO." --latest=false
-          fi
-          gh release upload pulso-android-stable release-pulso/pulso-android.apk release-pulso/pulso-cert.sha256 --clobber
-          gh release upload pulso-android-stable release-pulso/pulso-update.json --clobber
-          gh release edit pulso-android-stable --title "PULSO Android $PULSO_VERSION_NAME" --notes "Versión firmada $PULSO_VERSION_NAME. Las siguientes actualizaciones podrán instalarse desde PULSO."
-      - name: Upload signed APK backup
-        uses: actions/upload-artifact@v4
-        with:
-          name: PULSO-Android-estable
-          path: release-pulso/pulso-android.apk
           if-no-files-found: error
       - name: Remove temporary key
         if: always()
