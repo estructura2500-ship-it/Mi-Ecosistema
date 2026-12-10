@@ -63,7 +63,7 @@ final class UpdateManager {
   if(!busy.compareAndSet(false,true))return;
   Toast.makeText(activity,"Descargando actualización…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
-   File dir=new File(activity.getCacheDir(),"updates");File part=new File(dir,"pulso.part"),apk=new File(dir,"pulso.apk");
+   File dir=new File(activity.getCacheDir(),"updates");File part=new File(dir,"pulso-download.apk"),apk=new File(dir,"pulso.apk");
    try{
     if(!dir.exists()&&!dir.mkdirs())throw new IOException("No se pudo crear el archivo temporal");
     HttpURLConnection c=connect(APK);MessageDigest md=MessageDigest.getInstance("SHA-256");long total=0;
