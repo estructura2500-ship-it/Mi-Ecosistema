@@ -19,6 +19,7 @@ public class MainActivity extends Activity {
  static JSONObject state;
  static long stateAt=0;
  WebView web;
+ UpdateManager updates;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean resumed=false, ready=false, requestedOverlay=false;
  long lastSync=0;
@@ -29,8 +30,10 @@ public class MainActivity extends Activity {
   super.onCreate(b); current=new WeakReference<>(this);
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(Color.rgb(8,15,29));
   LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);
-  Button plan=button("Plan"), clocks=button("Relojes"), floating=button("Flotantes");
+  Button plan=button("Plan"), clocks=button("Relojes"), floating=button("Flotantes"), update=button("↑");
+  update.setContentDescription("Buscar actualizaciones de PULSO");update.setTooltipText("Actualizar PULSO");
   bar.addView(plan,new LinearLayout.LayoutParams(0,-2,1));bar.addView(clocks,new LinearLayout.LayoutParams(0,-2,1));bar.addView(floating,new LinearLayout.LayoutParams(0,-2,1));
+  bar.addView(update,new LinearLayout.LayoutParams(-2,-2));
   layout.addView(bar);
   web=new WebView(this);web.setBackgroundColor(Color.rgb(8,15,29));layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
   WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -41,7 +44,8 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;ready=true;installListener();consumeIntent(getIntent());}
   });
   plan.setOnClickListener(v->navigate("plan"));clocks.setOnClickListener(v->navigate("relojes"));floating.setOnClickListener(v->overlay());
-  web.loadUrl(URL+"?view=plan");handler.post(poll);
+  updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));
+  web.loadUrl(URL+"?view=plan");handler.post(poll);handler.postDelayed(()->updates.check(false),2500);
  }
  Button button(String title){Button b=new Button(this);b.setText(title);b.setTextSize(12);b.setAllCaps(false);return b;}
  void navigate(String view){if(!ready)return;web.evaluateJavascript("(function(){const b=document.querySelector('[data-page="+JSONObject.quote(view)+"]');if(b)b.click();else location.href="+JSONObject.quote(URL+"?view="+view)+";})()",null);}
