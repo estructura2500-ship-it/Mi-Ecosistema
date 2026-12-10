@@ -208,8 +208,10 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .pulso-general-clock .pulso-classic-clock strong{color:#c7eaff}
 @media(max-width:440px){.timer-dock.pulso-floating-suite{bottom:82px;right:8px;width:min(350px,calc(100vw - 16px))}.pulso-classic-card{padding-left:10px;gap:5px}.pulso-classic-clock strong{font-size:19px}.pulso-classic-buttons button{padding:7px 6px;font-size:10px}.pulso-classic-caption{max-width:115px}}
 
+.ecs-open{position:fixed;right:16px;bottom:18px;z-index:99998;background:#172636;color:white;border:1px solid #557d9d;border-radius:100px;padding:10px 15px;font:600 13px system-ui;box-shadow:0 5px 20px #0006}
+@media(max-width:760px){body .ecs-open{right:12px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));}}
 </style>
-<script src="../../core/private-cloud.js?v=20261209-account" data-ecosistema-app="pulso"></script>
+<script src="../../core/private-cloud.js?v=20261210-pulso-sync" data-ecosistema-app="pulso"></script>
 <style>
 .pulso-mobile-clocks{width:min(100%,480px);margin:0 auto;display:grid;gap:10px}.pulso-mobile-clocks .clock-tile{background:var(--panel);border:1px solid var(--stroke);border-radius:15px;padding:12px;display:grid;gap:7px}.pulso-mobile-clocks .clock-tile.general{border-color:#3b776e}.pulso-mobile-clocks .clock-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.pulso-mobile-clocks .clock-label{font-size:11px;color:var(--muted);font-weight:700}.pulso-mobile-clocks .clock-number{font:800 27px/1.1 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.pulso-mobile-clocks .general .clock-number{color:var(--green)}.pulso-mobile-clocks .clock-title{overflow-wrap:anywhere;font-size:13px;font-weight:650}.pulso-mobile-clocks .clock-actions{display:flex;flex-wrap:wrap;gap:6px}.pulso-mobile-clocks .clock-actions button{flex:1;min-width:65px;padding:7px 8px;font-size:11px}.pulso-mobile-clocks select{width:100%;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--stroke2);border-radius:8px;padding:8px}.pulso-mobile-clocks .clock-footer{display:flex;gap:6px;flex-wrap:wrap}.pulso-mobile-clocks .clock-footer button{flex:1}.pulso-clocks-view #timer-dock{display:none!important}
 @media(max-width:760px){.pulso-clocks-view .top-actions{flex-wrap:wrap}.pulso-clocks-view .top-actions .date-nav,.pulso-clocks-view .top-actions [data-action="newTask"],.pulso-clocks-view .top-actions [data-action="startTimer"],.pulso-clocks-view .top-actions [data-action="startGeneralStopwatch"]{display:none}.pulso-clocks-view .main{padding-top:15px}.pulso-clocks-view .ecs-open{bottom:72px;right:8px}}
@@ -338,13 +340,12 @@ function normalize(){
 
 normalize();
 const initialView=new URLSearchParams(location.search).get('view');
-const ui={page:['relojes','plan'].includes(initialView)?initialView:'hoy',date:nowDate(),month:nowDate().slice(0,7),timeScope:'day',search:'',focusArea:'Todas',showDone:false,areaSearch:'',areaState:'Todas',areaDimension:'Todas'};
+const ui={page:(initialView==='relojes'||NAV.some(([id])=>id===initialView))?initialView:'hoy',date:nowDate(),month:nowDate().slice(0,7),timeScope:'day',search:'',focusArea:'Todas',showDone:false,areaSearch:'',areaState:'Todas',areaDimension:'Todas'};
 let storageOK=true,toastTimer=0;
- // Persist the embedded migrated backup immediately, without touching the original PULSO storage key.
- save();
+ // Empty devices must pull their account before any template is saved.
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));storageOK=true;if(typeof publishPulsoStateV2==='function')setTimeout(publishPulsoStateV2,0)}catch(e){storageOK=false;toast('No se pudo guardar: el almacenamiento está lleno. Exporta un respaldo.')}}
 function templateTask(title,area,habitId,block,i,date){return {id:aid(),title,area,objective:'',block,order:i,estimate:0,fixedTime:'',required:true,habitId,done:false,createdAt:date}}
-function ensureDay(d){if(!db.days[d]){let tasks=MORNING.map((m,i)=>templateTask(m[0],m[1],m[2],'b1',i,d));tasks.push(templateTask('Desconexión digital y preparar el descanso','Salud','h_disconnect','b7',0,d));db.days[d]={tasks};save()}if(!Array.isArray(db.days[d].tasks))db.days[d].tasks=[];return db.days[d]}
+function ensureDay(d){if(!db.days[d]){let tasks=MORNING.map((m,i)=>templateTask(m[0],m[1],m[2],'b1',i,d));tasks.push(templateTask('Desconexión digital y preparar el descanso','Salud','h_disconnect','b7',0,d));db.days[d]={tasks}}if(!Array.isArray(db.days[d].tasks))db.days[d].tasks=[];return db.days[d]}
 const dayTasks=d=>(db.days[d]?.tasks||[]);
 function habitActiveAt(h,date){let ds=(h.days||[0,1,2,3,4,5,6]);return h.active!==false&&date>=(h.createdAt||date)&&ds.includes(parseDate(date).getDay())}
 function habitCompleted(hid,date){return !!db.manual[date]?.[hid]||dayTasks(date).some(t=>t.done&&t.habitId===hid)}
@@ -361,7 +362,7 @@ function streak(){let today=nowDate(),offset=0;function any(d){return dayTasks(d
 function lvl(){let score=xp();return {level:Math.floor(score/250)+1,inLevel:score%250,score}}
 function nowBlock(){let clock=new Date();let mins=clock.getHours()*60+clock.getMinutes();return BLOCKS.find(b=>{let [a,c]=b.start.split(':').map(Number),[e,f]=b.end.split(':').map(Number);return mins>=a*60+c&&mins<e*60+f})?.id||null}
 function blockTasks(block,date=ui.date){return dayTasks(date).filter(t=>t.block===block).sort((a,b)=>num(a.order)-num(b.order))}
-function setPage(page){ui.page=page;ui.search='';if(page==='relojes'){ui.date=nowDate();ui.month=ui.date.slice(0,7);}const u=new URL(location.href);if(page==='relojes'||page==='plan')u.searchParams.set('view',page);else u.searchParams.delete('view');history.replaceState(null,'',u);render();window.scrollTo({top:0,behavior:'smooth'})}
+function setPage(page){ui.page=page;ui.search='';if(page==='relojes'){ui.date=nowDate();ui.month=ui.date.slice(0,7);}const u=new URL(location.href);if(page==='hoy')u.searchParams.delete('view');else u.searchParams.set('view',page);history.replaceState(null,'',u);render();window.scrollTo({top:0,behavior:'smooth'})}
 function toast(msg){let el=document.createElement('div');el.className='toast';el.textContent=msg;document.getElementById('toast-wrap').appendChild(el);setTimeout(()=>el.remove(),3500)}
 function makeNav(){let html=NAV.map(([p,title,ico])=>'<button class="'+(ui.page===p?'active':'')+'" data-page="'+p+'">'+ic(ico)+'<span>'+title+'</span></button>').join('');document.getElementById('sidebar').innerHTML=html;document.getElementById('mobile-nav').innerHTML=NAV.filter(([p])=>p!=='datos').map(([p,title,ico])=>'<button class="'+(ui.page===p?'active':'')+'" data-page="'+p+'">'+ic(ico)+'<span>'+({hoy:'Hoy',plan:'Plan',habitos:'Hábitos',tiempo:'Tiempo',areas:'Metas',premios:'Premios'}[p])+'</span></button>').join('')}
 function updateLevel(){let l=lvl();document.getElementById('side-level').textContent='Nivel '+l.level+' · '+(l.level>=8?'Imparable':l.level>=4?'En marcha':'Construyendo');document.getElementById('side-xp').style.width=(l.inLevel/250*100)+'%';document.getElementById('side-xp-sub').textContent=l.inLevel+' / 250 XP · '+l.score+' en total'}
@@ -1068,6 +1069,13 @@ updateTimerDock=function(){
 };
 
 
+document.addEventListener('pulso-cloud-applied',()=>{
+ const saved=localStorage.getItem(KEY);
+ if(!saved)return;
+ db=JSON.parse(saved);
+ normalize();
+ render();
+});
 render();
 })();
 </script>

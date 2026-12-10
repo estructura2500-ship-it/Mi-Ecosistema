@@ -143,8 +143,20 @@
   }
   function applyRemote(row){
     if(!row?.payload?.keys)throw new Error('El respaldo remoto no tiene una estructura válida.');
+    if(appId==='pulso'){
+      const raw=row.payload.keys[APP_KEYS[appId][0]];
+      const parsed=typeof raw==='string'?JSON.parse(raw):null;
+      if(!parsed || typeof parsed!=='object' || !parsed.days || !Array.isArray(parsed.sessions)){
+        throw new Error('La copia remota de PULSO no es válida. No se cambiaron tus datos locales.');
+      }
+    }
     const previous=getSnapshot();
-    if(previous && digest(previous)!==digest(row.payload))exportEmergency(previous);
+    if(previous && digest(previous)!==digest(row.payload)){
+      // A synchronized baseline is already on the server (including its
+      // private revision history); do not trigger downloads on routine pulls.
+      const prior=appId==='pulso' ? readJson(metaKey()) : null;
+      if(!prior || prior.digest!==digest(previous))exportEmergency(previous);
+    }
     applying=true;
     for(const key of APP_KEYS[appId]) {
       if(typeof row.payload.keys[key] === 'string')nativeSet.call(localStorage,key,row.payload.keys[key]);
@@ -152,13 +164,26 @@
     }
     saveMeta(row.revision,row.payload);
     applying=false;
+    conflictRemote=null;
     setStatus('Datos de la cuenta recuperados.');
-    location.reload();
+    // PULSO's page observes the committed snapshot without replacing its
+    // WebView, navigation, notification bridge or open Android overlay.
+    if(appId==='pulso')document.dispatchEvent(new Event('pulso-cloud-applied'));
+    else location.reload();
   }
   function showConflict(row) {
     conflictRemote=row;
     setStatus('Hay dos versiones de tus datos. Elige cuál conservar desde «Mi cuenta».');
     renderDialog();
+  }
+  // A pull can reload the page. Leave open edits alone and retry after
+  // the user is done. Local saves still use the existing revision check.
+  function pulsoEditing(){
+    return appId==='pulso' && !!document.querySelector(
+      '.modal-wrap.visible, .task-inline-sheet, .app input:not([type=checkbox]):focus, .app textarea:focus, .app select:focus, .app [contenteditable=true]:focus');
+  }
+  function syncPulsoWhenVisible(){
+    if(appId==='pulso' && document.visibilityState==='visible' && !conflictRemote && (!dialog || dialog.hidden))sync();
   }
   async function sync(){
     if(!allowed || !session || !validConfig(config) || busy || !navigator.onLine)return;
@@ -169,15 +194,18 @@
         setStatus('Hay registros locales de otra cuenta. Para evitar mezclarlos, usa otro perfil del navegador o guarda una copia y cambia de perfil.');
         return;
       }
-      const remote=await remoteGet(), local=getSnapshot(), prior=readJson(metaKey());
+      const activeUser=session?.user?.id;
+      const remote=await remoteGet();
+      if(activeUser!==session?.user?.id || !session)return;
+      const local=getSnapshot(), prior=readJson(metaKey());
       if(!remote){
         if(local)await remotePut(local,0);else setStatus('Sesión activa. Aún no hay registros para subir.');
       } else if(!local){
-        applyRemote(remote);
+        if(!pulsoEditing())applyRemote(remote);
       } else if(digest(local)===digest(remote.payload)){
         saveMeta(remote.revision,remote.payload); setStatus('Datos al día.');
       } else if(prior && prior.digest===digest(local) && remote.revision>prior.revision){
-        applyRemote(remote);
+        if(!pulsoEditing())applyRemote(remote);
       } else if(prior && prior.revision===remote.revision && prior.digest!==digest(local)){
         await remotePut(local,remote.revision);
       } else {
@@ -351,6 +379,10 @@
     const button=document.createElement('button');button.type='button';button.className='ecs-open';
     button.textContent='☁ Mi cuenta';button.title='Almacenamiento y sincronización privados';button.addEventListener('click',openDialog);document.body.appendChild(button);
     if(allowed && session && validConfig(config))sync();
+    if(appId==='pulso'){
+      document.addEventListener('visibilitychange',syncPulsoWhenVisible);
+      setInterval(syncPulsoWhenVisible,20000);
+    }
   });
   window.EcosistemaCloud={open:openDialog,sync,appId,connected:()=>!!session,configured:()=>validConfig(config)};
 })();

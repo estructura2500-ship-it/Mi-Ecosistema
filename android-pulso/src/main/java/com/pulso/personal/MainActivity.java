@@ -7,6 +7,7 @@ import android.provider.Settings;
 import android.webkit.*;
 import android.widget.*;
 import android.graphics.Color;
+import android.view.Gravity;
 import org.json.*;
 import java.lang.ref.WeakReference;
 
@@ -22,17 +23,19 @@ public class MainActivity extends Activity {
  UpdateManager updates;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean resumed=false, ready=false, requestedOverlay=false;
- long lastSync=0;
  private boolean trusted(String url){
   try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&"estructura2500-ship-it.github.io".equals(u.getHost())&&u.getPort()==-1&&PATH.equals(u.getPath());}catch(Exception e){return false;}
  }
  @Override public void onCreate(Bundle b){
   super.onCreate(b); current=new WeakReference<>(this);
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(Color.rgb(8,15,29));
-  LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);
-  Button plan=button("Plan"), clocks=button("Relojes"), floating=button("Flotantes"), update=button("↑");
-  update.setContentDescription("Buscar actualizaciones de PULSO");update.setTooltipText("Actualizar PULSO");
-  bar.addView(plan,new LinearLayout.LayoutParams(0,-2,1));bar.addView(clocks,new LinearLayout.LayoutParams(0,-2,1));bar.addView(floating,new LinearLayout.LayoutParams(0,-2,1));
+  // Use the same navigation, agenda and clock screens as PULSO web. The
+  // slim toolbar contains only options that require Android itself.
+  LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.END);
+  Button floating=button("Relojes flotantes"), update=button("Actualizar app");
+  floating.setContentDescription("Activar o cerrar los relojes flotantes de Android");
+  update.setContentDescription("Buscar actualizaciones de PULSO");
+  bar.addView(floating,new LinearLayout.LayoutParams(-2,-2));
   bar.addView(update,new LinearLayout.LayoutParams(-2,-2));
   layout.addView(bar);
   web=new WebView(this);web.setBackgroundColor(Color.rgb(8,15,29));layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
@@ -43,7 +46,7 @@ public class MainActivity extends Activity {
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;stateAt=0;}
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;ready=true;installListener();consumeIntent(getIntent());}
   });
-  plan.setOnClickListener(v->navigate("plan"));clocks.setOnClickListener(v->navigate("relojes"));floating.setOnClickListener(v->overlay());
+  floating.setOnClickListener(v->overlay());
   updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));
   web.loadUrl(URL+"?view=plan");handler.post(poll);handler.postDelayed(()->updates.check(false),2500);
  }
@@ -56,7 +59,7 @@ public class MainActivity extends Activity {
   if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)){
    installListener();
    web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();consumeIntent(getIntent());}}}catch(Exception ignored){}});
-   if(resumed&&SystemClock.elapsedRealtime()-lastSync>20000){lastSync=SystemClock.elapsedRealtime();web.evaluateJavascript("if(window.EcosistemaCloud?.connected())window.EcosistemaCloud.sync()",null);}
+
   }
   handler.postDelayed(this,1000);
  }};
@@ -66,7 +69,7 @@ public class MainActivity extends Activity {
   startOverlay();
  }
  void startOverlay(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},30);}startForegroundService(new Intent(this,ClockService.class));}
- @Override protected void onResume(){super.onResume();resumed=true;if(web!=null){web.onResume();if(ready)web.evaluateJavascript("if(window.EcosistemaCloud?.connected())window.EcosistemaCloud.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this))startOverlay();}}
+ @Override protected void onResume(){super.onResume();resumed=true;if(web!=null){web.onResume();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this))startOverlay();}}
  @Override protected void onPause(){resumed=false;super.onPause();}
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);consumeIntent(i);}
