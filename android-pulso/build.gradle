@@ -2,6 +2,19 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.pulso.personal'
  compileSdk 35
- defaultConfig { applicationId 'com.pulso.personal'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.1' }
+ defaultConfig { applicationId 'com.pulso.personal'; minSdk 26; targetSdk 34; versionCode (System.getenv('PULSO_VERSION_CODE') ?: '2').toInteger(); versionName (System.getenv('PULSO_VERSION_NAME') ?: '0.2-prueba') }
+ signingConfigs {
+  release {
+   if (System.getenv('PULSO_KEYSTORE')) {
+    storeFile file(System.getenv('PULSO_KEYSTORE'))
+    storePassword System.getenv('PULSO_KEY_PASSWORD')
+    keyAlias 'pulso'
+    keyPassword System.getenv('PULSO_KEY_PASSWORD')
+   }
+  }
+ }
+ buildTypes {
+  release { if (System.getenv('PULSO_KEYSTORE')) signingConfig signingConfigs.release }
+ }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
