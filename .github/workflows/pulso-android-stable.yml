@@ -1,50 +1,55 @@
 name: PULSO Android estable
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Accion para PULSO Android
+        type: choice
+        options: [verify, publish]
+        default: verify
   push:
-    branches: [main]
+    branches: ['dot/pulso-signing-20261210']
     paths:
       - 'android-pulso/**'
       - '.github/workflows/pulso-android-stable.yml'
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  group: pulso-android-stable
+  group: pulso-android-stable-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - name: Check signing configuration
-        id: signing
-        env:
-          PULSO_KEY_B64: ${{ secrets.PULSO_SIGNING_KEY_B64 }}
-          PULSO_KEY_PASSWORD: ${{ secrets.PULSO_SIGNING_PASSWORD }}
+      - name: Check build mode
         shell: bash
+        env:
+          MODE: ${{ github.event_name == 'push' && 'smoke' || inputs.mode }}
         run: |
-          if [ -n "$PULSO_KEY_B64" ] && [ -n "$PULSO_KEY_PASSWORD" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Configura los secretos PULSO_SIGNING_KEY_B64 y PULSO_SIGNING_PASSWORD antes de publicar APK estables."
-          fi
+          set -euo pipefail
+          case "$MODE" in
+            smoke|verify) ;;
+            publish) test "$GITHUB_REF" = refs/heads/main || { echo "::error::Publicacion disponible solo en main."; exit 1; } ;;
+            *) exit 1 ;;
+          esac
+          echo "PULSO_SIGNING_MODE=$MODE" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-        if: steps.signing.outputs.ready == 'true'
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
-        if: steps.signing.outputs.ready == 'true'
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.signing.outputs.ready == 'true'
         with:
           gradle-version: '8.9'
           cache-disabled: true
       - name: Configure Android SDK and signing
-        if: steps.signing.outputs.ready == 'true'
         env:
-          PULSO_KEY_B64: ${{ secrets.PULSO_SIGNING_KEY_B64 }}
-          PULSO_KEY_PASSWORD: ${{ secrets.PULSO_SIGNING_PASSWORD }}
+          PULSO_KEY_B64: ${{ github.event_name == 'workflow_dispatch' && secrets.PULSO_SIGNING_KEY_B64 || '' }}
+          PULSO_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.PULSO_SIGNING_PASSWORD || 'pulso-ci-smoke-no-distribuir' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,19 +59,25 @@ jobs:
           fi
           umask 077
           KEY="$RUNNER_TEMP/pulso-signing.p12"
-          printf '%s' "$PULSO_KEY_B64" | base64 -d > "$KEY"
+          if [[ "$PULSO_SIGNING_MODE" == smoke ]]; then
+            keytool -genkeypair -alias pulso -keyalg RSA -keysize 3072 -validity 1 -storetype PKCS12 -keystore "$KEY" -storepass:env PULSO_KEY_PASSWORD -dname "CN=PULSO smoke no distribuir" >/dev/null
+          else
+            if [[ -z "$PULSO_KEY_B64" || -z "${PULSO_KEY_PASSWORD:-}" || "$PULSO_KEY_PASSWORD" == pulso-ci-smoke-no-distribuir ]]; then
+              echo "::error::Faltan los secretos PULSO_SIGNING_KEY_B64 o PULSO_SIGNING_PASSWORD."
+              exit 1
+            fi
+            printf '%s' "$PULSO_KEY_B64" | base64 -d > "$KEY"
+          fi
           echo "PULSO_KEYSTORE=$KEY" >> "$GITHUB_ENV"
           keytool -list -keystore "$KEY" -storetype PKCS12 -storepass:env PULSO_KEY_PASSWORD -alias pulso >/dev/null
           echo "PULSO_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "PULSO_VERSION_NAME=1.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Compile signed APK
-        if: steps.signing.outputs.ready == 'true'
         env:
-          PULSO_KEY_PASSWORD: ${{ secrets.PULSO_SIGNING_PASSWORD }}
+          PULSO_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.PULSO_SIGNING_PASSWORD || 'pulso-ci-smoke-no-distribuir' }}
         working-directory: android-pulso
         run: gradle assembleRelease --no-daemon
       - name: Verify signature and prepare metadata
-        if: steps.signing.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -76,10 +87,8 @@ jobs:
           cp android-pulso/build/outputs/apk/release/*-release.apk release-pulso/pulso-android.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs release-pulso/pulso-android.apk > "$RUNNER_TEMP/pulso-cert.txt"
           grep 'Signer #1 certificate SHA-256 digest:' "$RUNNER_TEMP/pulso-cert.txt" | sed 's/.*: //' > release-pulso/pulso-cert.sha256
-          if gh release view pulso-android-stable >/dev/null 2>&1; then
-            gh release download pulso-android-stable --pattern pulso-cert.sha256 --dir "$RUNNER_TEMP/previous-cert" --clobber
-            cmp "$RUNNER_TEMP/previous-cert/pulso-cert.sha256" release-pulso/pulso-cert.sha256
-          fi
+          test "$(wc -l < release-pulso/pulso-cert.sha256)" -eq 1
+          grep -Eq '^[a-fA-F0-9]{64}
           python3 - <<'PY'
           import hashlib, json, os, pathlib
           p = pathlib.Path("release-pulso/pulso-android.apk")
@@ -87,7 +96,7 @@ jobs:
           pathlib.Path("release-pulso/pulso-update.json").write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
           PY
       - name: Publish stable update
-        if: steps.signing.outputs.ready == 'true'
+        if: github.ref == 'refs/heads/main' && inputs.mode == 'publish'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -100,7 +109,53 @@ jobs:
           gh release upload pulso-android-stable release-pulso/pulso-update.json --clobber
           gh release edit pulso-android-stable --title "PULSO Android $PULSO_VERSION_NAME" --notes "Versión firmada $PULSO_VERSION_NAME. Las siguientes actualizaciones podrán instalarse desde PULSO."
       - name: Upload signed APK backup
-        if: steps.signing.outputs.ready == 'true'
+        if: inputs.mode == 'verify' || inputs.mode == 'publish'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PULSO-Android-estable
+          path: |
+            release-pulso/pulso-android.apk
+            release-pulso/pulso-cert.sha256
+            release-pulso/pulso-update.json
+          if-no-files-found: error
+      - name: Remove temporary key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/pulso-signing.p12"
+ release-pulso/pulso-cert.sha256
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging release-pulso/pulso-android.apk > "$RUNNER_TEMP/pulso-package.txt"
+          grep -F "package: name='com.pulso.personal' versionCode='$PULSO_VERSION_CODE'" "$RUNNER_TEMP/pulso-package.txt"
+          if [[ "$PULSO_SIGNING_MODE" != smoke ]]; then
+            release_status="$(gh api --include "repos/$GITHUB_REPOSITORY/releases/tags/pulso-android-stable" 2>/dev/null | sed -n '1s/^HTTP\/[^ ]* \([0-9]*\).*/\1/p')" || [[ "$release_status" == 404 ]]
+            case "$release_status" in
+              200)
+                gh release download pulso-android-stable --pattern pulso-cert.sha256 --pattern pulso-update.json --dir "$RUNNER_TEMP/previous-cert" --clobber
+                cmp "$RUNNER_TEMP/previous-cert/pulso-cert.sha256" release-pulso/pulso-cert.sha256
+                python3 -c 'import json, os, sys; assert json.load(open(sys.argv[1]))["versionCode"] < int(os.environ["PULSO_VERSION_CODE"]), "versionCode debe aumentar"' "$RUNNER_TEMP/previous-cert/pulso-update.json"
+                ;;
+              404) ;;
+              *) echo "::error::No se pudo verificar la version anterior."; exit 1 ;;
+            esac
+          fi
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          p = pathlib.Path("release-pulso/pulso-android.apk")
+          metadata = {"versionCode": int(os.environ["PULSO_VERSION_CODE"]), "versionName": os.environ["PULSO_VERSION_NAME"], "size": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "notes": "Nueva versión de PULSO Android. Mejoras y correcciones de la aplicación."}
+          pathlib.Path("release-pulso/pulso-update.json").write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
+          PY
+      - name: Publish stable update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view pulso-android-stable >/dev/null 2>&1; then
+            gh release create pulso-android-stable --target "$GITHUB_SHA" --title "PULSO Android estable" --notes "Canal de actualizaciones firmadas de PULSO." --latest=false
+          fi
+          gh release upload pulso-android-stable release-pulso/pulso-android.apk release-pulso/pulso-cert.sha256 --clobber
+          gh release upload pulso-android-stable release-pulso/pulso-update.json --clobber
+          gh release edit pulso-android-stable --title "PULSO Android $PULSO_VERSION_NAME" --notes "Versión firmada $PULSO_VERSION_NAME. Las siguientes actualizaciones podrán instalarse desde PULSO."
+      - name: Upload signed APK backup
         uses: actions/upload-artifact@v4
         with:
           name: PULSO-Android-estable
