@@ -8,7 +8,7 @@ on:
         options: [verify, publish]
         default: verify
   push:
-    branches: ['dot/pulso-signing-20261210']
+    branches: [main, 'dot/pulso-signing-20261210']
     paths:
       - 'android-pulso/**'
       - '.github/workflows/pulso-android-stable.yml'
@@ -26,7 +26,7 @@ jobs:
       - name: Check build mode
         shell: bash
         env:
-          MODE: ${{ github.event_name == 'push' && 'smoke' || inputs.mode }}
+          MODE: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' && 'publish' || 'smoke') || inputs.mode }}
         run: |
           set -euo pipefail
           case "$MODE" in
@@ -48,8 +48,8 @@ jobs:
           cache-disabled: true
       - name: Configure Android SDK and signing
         env:
-          PULSO_KEY_B64: ${{ github.event_name == 'workflow_dispatch' && secrets.PULSO_SIGNING_KEY_B64 || '' }}
-          PULSO_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.PULSO_SIGNING_PASSWORD || 'pulso-ci-smoke-no-distribuir' }}
+          PULSO_KEY_B64: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && secrets.PULSO_SIGNING_KEY_B64 || '' }}
+          PULSO_KEY_PASSWORD: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && secrets.PULSO_SIGNING_PASSWORD || 'pulso-ci-smoke-no-distribuir' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -74,7 +74,7 @@ jobs:
           echo "PULSO_VERSION_NAME=1.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Compile signed APK
         env:
-          PULSO_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.PULSO_SIGNING_PASSWORD || 'pulso-ci-smoke-no-distribuir' }}
+          PULSO_KEY_PASSWORD: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && secrets.PULSO_SIGNING_PASSWORD || 'pulso-ci-smoke-no-distribuir' }}
         working-directory: android-pulso
         run: gradle assembleRelease --no-daemon
       - name: Verify signature and prepare metadata
@@ -110,7 +110,7 @@ jobs:
           pathlib.Path("release-pulso/pulso-update.json").write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
           PY
       - name: Publish stable update
-        if: github.ref == 'refs/heads/main' && inputs.mode == 'publish'
+        if: github.ref == 'refs/heads/main' && env.PULSO_SIGNING_MODE == 'publish'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -123,7 +123,7 @@ jobs:
           gh release upload pulso-android-stable release-pulso/pulso-update.json --clobber
           gh release edit pulso-android-stable --title "PULSO Android $PULSO_VERSION_NAME" --notes "Versión firmada $PULSO_VERSION_NAME. Las siguientes actualizaciones podrán instalarse desde PULSO."
       - name: Upload signed APK backup
-        if: inputs.mode == 'verify' || inputs.mode == 'publish'
+        if: env.PULSO_SIGNING_MODE == 'verify' || env.PULSO_SIGNING_MODE == 'publish'
         uses: actions/upload-artifact@v4
         with:
           name: PULSO-Android-estable
