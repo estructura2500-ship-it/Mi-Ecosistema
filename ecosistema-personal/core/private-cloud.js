@@ -38,6 +38,7 @@
     const locked=pulsoLocked();
     const shell=document.getElementById('shell');if(shell){shell.inert=locked;shell.setAttribute('aria-hidden',String(locked));}
     document.body.classList.toggle('ecs-pulso-locked',locked);
+    document.body.classList.remove('pulso-auth-loading');
     if(locked){if(!dialog||dialog.hidden)openDialog();else renderDialog();}
     else if(dialog&&!dialog.hidden){dialog.querySelector('.ecs-close').hidden=false;}
   }
