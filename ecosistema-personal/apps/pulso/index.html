@@ -213,7 +213,7 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .ecs-open{position:fixed;right:16px;bottom:18px;z-index:99998;background:#172636;color:white;border:1px solid #557d9d;border-radius:100px;padding:10px 15px;font:600 13px system-ui;box-shadow:0 5px 20px #0006}
 @media(max-width:760px){body .ecs-open{right:12px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));}}
 </style>
-<script src="../../core/private-cloud.js?v=20261211-pulso-login30" data-ecosistema-app="pulso"></script>
+<script src="../../core/private-cloud.js?v=20261211-pulso-login30b" data-ecosistema-app="pulso"></script>
 <style>
 .pulso-mobile-clocks{width:min(100%,480px);margin:0 auto;display:grid;gap:10px}.pulso-mobile-clocks .clock-tile{background:var(--panel);border:1px solid var(--stroke);border-radius:15px;padding:12px;display:grid;gap:7px}.pulso-mobile-clocks .clock-tile.general{border-color:#3b776e}.pulso-mobile-clocks .clock-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.pulso-mobile-clocks .clock-label{font-size:11px;color:var(--muted);font-weight:700}.pulso-mobile-clocks .clock-number{font:800 27px/1.1 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.pulso-mobile-clocks .general .clock-number{color:var(--green)}.pulso-mobile-clocks .clock-title{overflow-wrap:anywhere;font-size:13px;font-weight:650}.pulso-mobile-clocks .clock-actions{display:flex;flex-wrap:wrap;gap:6px}.pulso-mobile-clocks .clock-actions button{flex:1;min-width:65px;padding:7px 8px;font-size:11px}.pulso-mobile-clocks select{width:100%;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--stroke2);border-radius:8px;padding:8px}.pulso-mobile-clocks .clock-footer{display:flex;gap:6px;flex-wrap:wrap}.pulso-mobile-clocks .clock-footer button{flex:1}.pulso-clocks-view #timer-dock{display:none!important}
 @media(max-width:760px){.pulso-clocks-view .top-actions{flex-wrap:wrap}.pulso-clocks-view .top-actions .date-nav,.pulso-clocks-view .top-actions [data-action="newTask"],.pulso-clocks-view .top-actions [data-action="startTimer"],.pulso-clocks-view .top-actions [data-action="startGeneralStopwatch"]{display:none}.pulso-clocks-view .main{padding-top:15px}.pulso-clocks-view .ecs-open{bottom:72px;right:8px}}
@@ -310,8 +310,10 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .agenda-now-btn .ico{width:13px;height:13px}.agenda-now-btn:hover,.agenda-now-btn:focus-visible{background:rgba(111,158,223,.23);border-color:#91b4ef}
 @media(max-width:760px){.agenda-now-btn{min-height:40px;padding:3px 5px}.pulso-zen-line .agenda-now-btn span{display:none}.pulso-zen-line .agenda-now-btn{min-width:34px}.pulso-zen-line .pulso-plan-order button{width:26px}}
 </style>
+<style>#pulso-auth-loading{display:none}.pulso-auth-loading #shell{visibility:hidden;pointer-events:none}.pulso-auth-loading #pulso-auth-loading{display:grid;align-content:center;justify-items:center;position:fixed;inset:0;background:#080f1d;color:#fff;z-index:2147483647}.pulso-auth-loading #pulso-auth-loading strong{font-size:26px}.pulso-auth-loading #pulso-auth-loading button{padding:10px 14px;background:#26354a;color:white;border:1px solid #708195;border-radius:8px}</style>
 </head>
-<body>
+<body class="pulso-auth-loading">
+<div id="pulso-auth-loading" role="status"><strong>PULSO</strong><p>Comprobando tu sesión privada…</p><button type="button" onclick="location.reload()">Volver a cargar</button></div>
 <div id="shell" class="app"><aside class="side"><div class="brand"><div class="brandmark"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h7l4-10 5 18 3-8h5" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>PULSO<span style="color:var(--red)">.</span></strong><small>Skill Lab · Life OS</small></div></div><div class="side-label">Tu espacio</div><nav class="nav" id="sidebar"></nav><div class="side-bottom"><div class="levelcard"><div class="tiny">TU PROGRESO · XP</div><strong id="side-level">Nivel 1 · Inicio</strong><div class="levelbar"><i id="side-xp"></i></div><div class="tiny" id="side-xp-sub" style="margin-top:7px">0 / 250 XP</div></div><div class="side-foot">Tus datos quedan en este navegador. Haz respaldos periódicos.</div></div></aside><main class="main"><header class="topbar"><div><h1 id="page-title">Mi día</h1><div class="subheading" id="page-subtitle">Un espacio para decidir, actuar y mejorar.</div><span style="font-size:10px;color:var(--muted);letter-spacing:.04em" title="Versión de la ficha de actividades">PULSO · V9.4 · Agenda y sesiones</span></div><div class="top-actions"><div class="date-nav"><button data-action="prevDate" aria-label="Día anterior">‹</button><input type="date" id="main-date" aria-label="Fecha del plan"><button data-action="nextDate" aria-label="Día siguiente">›</button></div><button class="btn ghost small" data-action="goToday">Hoy</button><button class="btn primary small" data-action="newTask">＋ Tarea</button><button class="btn ghost small" data-action="startTimer" title="Iniciar sesión libre de 15 minutos">⏱ Timer</button><button class="btn ghost small" data-action="startGeneralStopwatch" title="Cronómetro independiente">⏱ Cronómetro</button><button type="button" class="btn ghost small" data-page="relojes">◷ Relojes</button><button type="button" class="btn ghost small" data-action="pulsoAccount">☁ Mi cuenta</button><button type="button" class="btn ghost small" data-action="exportJSON">↓ Respaldo</button></div></header><div id="content"></div></main><nav class="mobile-nav" id="mobile-nav"></nav></div>
 <div id="modal-wrap" class="modal-wrap"><div id="modal" class="modal" role="dialog" aria-modal="true"></div></div><div id="timer-dock" class="timer-dock"></div><div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
 <script>
@@ -637,7 +639,7 @@ function miniTimeText(seconds){
  return h?String(h)+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
 }
 function publishPulsoMiniState(){
- if(window.EcosistemaCloud?.accessAllowed?.()===false){try{window.postMessage({source:'PULSO_APP_TIMER_V1',state:null},location.origin)}catch(e){}return;}
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true){try{window.postMessage({source:'PULSO_APP_TIMER_V1',state:null},location.origin)}catch(e){}return;}
  const t=db.timer;
  const state=t?{title:String(t.title||'Sesión libre').slice(0,120),running:!!t.running,elapsed:Number(t.elapsed)||0,startedAt:Number(t.startedAt)||Date.now(),goalSeconds:Number(t.goalSeconds)||0,displayMode:t.displayMode||'stopwatch',taskId:t.taskId||null,area:String(t.area||'').slice(0,100),date:t.date||nowDate()}:null;
  try{window.postMessage({source:'PULSO_APP_TIMER_V1',state},location.origin)}catch(e){}
@@ -840,7 +842,7 @@ function updatePulsoTaskStep(command){
 }
 
 function publishPulsoStateV2(objectiveEdit=null){
- if(window.EcosistemaCloud?.accessAllowed?.()===false){try{window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin)}catch(e){}return;}
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true){try{window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin)}catch(e){}return;}
  const summarize=(t,kind)=>t?{kind,title:kind==='timer'?String(t.title||'Temporizador'): 'Cronómetro general',
  running:!!t.running,elapsed:num(t.elapsed),startedAt:num(t.startedAt),goalSeconds:kind==='timer'?num(t.goalSeconds):0,
  taskId:kind==='timer'?(t.taskId||null):null,area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
@@ -1149,7 +1151,7 @@ document.addEventListener('change',ev=>{
 window.addEventListener('message',ev=>{
  if(ev.source!==window||ev.origin!==location.origin||ev.data?.source!=='PULSO_FLOAT_EXTENSION_V2')return;
  const a=ev.data.action,k=ev.data.kind==='stopwatch'?'stopwatch':'timer';
- if(window.EcosistemaCloud?.accessAllowed?.()===false){if(a==='request-state')window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin);return;}
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true){if(a==='request-state')window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin);return;}
  if(a==='request-state'){publishPulsoStateV2();return}
  if(a==='update-task-objective'){updatePulsoTaskObjective(ev.data);return}
  if(a==='update-task-step'){updatePulsoTaskStep(ev.data);return}
@@ -1199,7 +1201,7 @@ document.addEventListener('change',e=>{
 window.addEventListener('message',e=>{
  if(e.source!==window || e.origin!==location.origin || e.data?.source!=='PULSO_FLOAT_EXTENSION_V1')return;
  const action=e.data.action;
- if(window.EcosistemaCloud?.accessAllowed?.()===false)return;
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true)return;
  if(action==='request-state'){publishPulsoMiniState();return;}
  if(!db.timer)return;
  if(action==='pause'&&db.timer.running)timerPause();
