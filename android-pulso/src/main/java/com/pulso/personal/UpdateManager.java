@@ -21,7 +21,47 @@ final class UpdateManager {
  private static final long MAX_APK=50L*1024*1024;
  private final MainActivity activity;
  private final AtomicBoolean busy=new AtomicBoolean(false);
- UpdateManager(MainActivity activity){this.activity=activity;}
+ private volatile Release required;
+ private AlertDialog gate;
+ private long lastAutomaticCheck=0;
+ private String gateStatus="";
+ private android.content.SharedPreferences preferences(){return activity.getSharedPreferences("pulso_update_gate_v1",Context.MODE_PRIVATE);}
+ UpdateManager(MainActivity activity){
+  this.activity=activity;
+  try{
+   String cached=preferences().getString("required",null);
+   if(cached!=null){Release previous=new Release(new JSONObject(cached));if(previous.code>version(installed()))required=previous;else preferences().edit().remove("required").apply();}
+  }catch(Exception e){preferences().edit().remove("required").apply();}
+ }
+ boolean isRequired(){return required!=null;}
+ void resume(){
+  if(isRequired())showGate();
+  if(System.currentTimeMillis()-lastAutomaticCheck>=60000)check(false);
+ }
+ private void rememberRequired(Release release){
+  required=release;preferences().edit().putString("required",release.raw).apply();
+ }
+ private void clearRequired(){
+  required=null;preferences().edit().remove("required").apply();gateStatus="";
+  if(gate!=null){gate.dismiss();gate=null;}
+ }
+ private void showGate(){
+  if(activity.isFinishing()||activity.isDestroyed()||required==null)return;
+  try{activity.stopService(new Intent(activity,ClockService.class));}catch(Exception ignored){}
+  if(gate==null||!gate.isShowing()){
+   gate=new AlertDialog.Builder(activity).setTitle("Actualización obligatoria de PULSO")
+    .setMessage("").setCancelable(false).setPositiveButton("Actualizar ahora",null)
+    .setNeutralButton("Comprobar versión",null).create();
+   gate.setCanceledOnTouchOutside(false);gate.show();
+   gate.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{Release current=required;if(current!=null)download(current);});
+   gate.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->check(true));
+  }
+  gate.setMessage("Nueva versión "+required.name+" disponible. Instálala para seguir utilizando PULSO.\n\n"+required.notes+"\n\nTu información y los tiempos guardados se conservan si la firma coincide. No desinstales la aplicación. Android te pedirá confirmar la instalación."+(gateStatus.isEmpty()?"":"\n\n"+gateStatus));
+  gate.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!busy.get());
+  gate.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(!busy.get());
+ }
+ private void status(String value){gateStatus=value;if(isRequired())showGate();}
+
  private void ui(Runnable r){activity.runOnUiThread(()->{if(!activity.isFinishing()&&!activity.isDestroyed())r.run();});}
  private void message(String title,String text){new AlertDialog.Builder(activity).setTitle(title).setMessage(text).setPositiveButton("Aceptar",null).show();}
  private static long version(PackageInfo p){return Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;}
@@ -48,19 +88,27 @@ final class UpdateManager {
   HttpURLConnection c=connect(url);try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>32768)throw new IOException("Información de versión demasiado extensa");out.write(b,0,n);}return out.toByteArray();}finally{c.disconnect();}
  }
  private static final class Release{
-  final long code,size;final String name,notes,hash;
-  Release(JSONObject j)throws Exception{code=j.getLong("versionCode");size=j.getLong("size");name=j.getString("versionName");notes=j.optString("notes","Mejoras de PULSO");hash=j.getString("sha256").toLowerCase(Locale.ROOT);if(code<=0||size<=0||size>MAX_APK||!hash.matches("[a-f0-9]{64}")||name.length()>80||notes.length()>2000)throw new IOException("Información de actualización inválida");}
+  final long code,size;final String name,notes,hash,raw;
+  Release(JSONObject j)throws Exception{raw=j.toString();code=j.getLong("versionCode");size=j.getLong("size");name=j.getString("versionName");notes=j.optString("notes","Mejoras de PULSO");hash=j.getString("sha256").toLowerCase(Locale.ROOT);if(code<=0||size<=0||size>MAX_APK||!hash.matches("[a-f0-9]{64}")||name.length()>80||notes.length()>2000)throw new IOException("Información de actualización inválida");}
  }
  void check(boolean manual){
   if(!busy.compareAndSet(false,true)){if(manual)Toast.makeText(activity,"Ya se está consultando o descargando",Toast.LENGTH_SHORT).show();return;}
-  new Thread(()->{try{
-   Release r=new Release(new JSONObject(new String(readSmall(BASE+"pulso-update.json"),StandardCharsets.UTF_8)));PackageInfo p=installed();
-   if(r.code<=version(p)){if(manual)ui(()->message("PULSO al día","Versión instalada: "+p.versionName));}
-   else ui(()->new AlertDialog.Builder(activity).setTitle("PULSO "+r.name+" disponible").setMessage(r.notes+"\n\nLa instalación requiere tu confirmación. Tus datos se conservan si la firma coincide. Los relojes flotantes se cerrarán durante la actualización.").setNegativeButton("Más tarde",null).setPositiveButton("Descargar",(d,w)->download(r)).show());
-  }catch(Exception e){if(manual)ui(()->message("No se pudo comprobar","No hay un canal de actualización disponible o no hay conexión. No se modificó tu app."));}finally{busy.set(false);}},"pulso-update-check").start();
+  lastAutomaticCheck=System.currentTimeMillis();
+  if(isRequired())status("Comprobando versión…");
+  new Thread(()->{
+   try{
+    Release r=new Release(new JSONObject(new String(readSmall(BASE+"pulso-update.json"),StandardCharsets.UTF_8)));PackageInfo p=installed();
+    ui(()->{
+     if(r.code<=version(p)){clearRequired();if(manual)message("PULSO al día","Versión instalada: "+p.versionName);}
+     else {rememberRequired(r);status("");}
+    });
+   }catch(Exception e){ui(()->{if(isRequired())status("No se pudo comprobar la versión. Revisa la conexión y vuelve a intentar.");else if(manual)message("No se pudo comprobar","No hay un canal de actualización disponible o no hay conexión. No se modificó tu app.");});}
+   finally{busy.set(false);ui(()->{if(isRequired())showGate();});}
+  },"pulso-update-check").start();
  }
  private void download(Release r){
   if(!busy.compareAndSet(false,true))return;
+  status("Descargando y verificando la actualización…");
   Toast.makeText(activity,"Descargando actualización…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
    File dir=new File(activity.getCacheDir(),"updates");File part=new File(dir,"pulso-download.apk"),apk=new File(dir,"pulso.apk");
@@ -77,14 +125,14 @@ final class UpdateManager {
     if(!signers(candidate).equals(signers(current)))throw new IOException("Firma diferente. La APK de prueba necesita una migración única; respalda y sincroniza tus datos antes de instalar la versión estable.");
     if(apk.exists()&&!apk.delete())throw new IOException("No se pudo reemplazar el archivo temporal");
     if(!part.renameTo(apk))throw new IOException("No se pudo preparar el instalador");
-    ui(()->install());
-   }catch(Exception e){part.delete();String error=e.getMessage();ui(()->message("Actualización no instalada",error==null?"No se pudo verificar el archivo.":error));}
-   finally{busy.set(false);}
+    ui(()->{status("Archivo verificado. Confirma la instalación de Android.");install();});
+   }catch(Exception e){part.delete();String error=e.getMessage();ui(()->status("Actualización no instalada: "+(error==null?"No se pudo verificar el archivo.":error)+" Vuelve a intentar."));}
+   finally{busy.set(false);ui(()->{if(isRequired())showGate();});}
   },"pulso-update-download").start();
  }
  private void install(){
   if(!activity.getPackageManager().canRequestPackageInstalls()){
-   new AlertDialog.Builder(activity).setTitle("Permiso de instalación").setMessage("Permite instalar apps desde PULSO en Ajustes. Después vuelve y pulsa Actualizar para comprobar y descargar la versión. Puedes retirar el permiso al finalizar.").setNegativeButton("Cancelar",null).setPositiveButton("Abrir Ajustes",(d,w)->{try{activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())));}catch(Exception e){message("Permiso no disponible","Abre los ajustes de instalación de apps desconocidas.");}}).show();return;
+   new AlertDialog.Builder(activity).setTitle("Permiso de instalación").setMessage("Permite instalar apps desde PULSO en Ajustes. Después vuelve a PULSO y pulsa Actualizar ahora. Puedes retirar el permiso al finalizar.").setNegativeButton("Cancelar",null).setPositiveButton("Abrir Ajustes",(d,w)->{try{activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())));}catch(Exception e){message("Permiso no disponible","Abre los ajustes de instalación de apps desconocidas.");}}).show();return;
   }
   try{Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.parse("content://"+activity.getPackageName()+".updates/pulso.apk"),"application/vnd.android.package-archive");i.setClipData(ClipData.newRawUri("PULSO",i.getData()));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);activity.startActivity(i);}catch(Exception e){message("No se pudo abrir el instalador","Vuelve a pulsar Actualizar.");}
  }
