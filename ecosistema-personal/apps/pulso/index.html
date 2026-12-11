@@ -294,6 +294,17 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 #timer-dock{display:none!important}
 @media(max-width:560px){.agenda-lanes{grid-template-columns:1fr;gap:9px}}
 </style>
+<style>
+.agenda-drag-handle{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;flex:0 0 30px;min-height:30px;display:grid;place-items:center;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:7px;font-size:20px;line-height:1;padding:0}
+.agenda-drag-handle:hover,.agenda-drag-handle:focus-visible{border-color:var(--stroke2);color:var(--text)}
+.agenda-drag-active,.agenda-drag-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.agenda-drag-source{opacity:.35}
+.agenda-drag-ghost{position:fixed;z-index:2147483647;pointer-events:none;max-width:min(75vw,320px);padding:12px 15px;border:1px solid #8ab6ff;border-radius:12px;background:#182b44;color:#f3f7ff;box-shadow:0 8px 25px #0008;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-drop-target{outline:2px solid #72b8ec;outline-offset:-2px}
+.agenda-drop-before{box-shadow:0 -3px 0 #8dcaff!important}
+.agenda-drop-after{box-shadow:0 3px 0 #8dcaff!important}
+@media(max-width:760px){.agenda-drag-handle{flex-basis:40px;min-height:44px}.pulso-plan-order button{width:32px;height:40px}}
+</style>
 </head>
 <body>
 <div id="shell" class="app"><aside class="side"><div class="brand"><div class="brandmark"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h7l4-10 5 18 3-8h5" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>PULSO<span style="color:var(--red)">.</span></strong><small>Skill Lab · Life OS</small></div></div><div class="side-label">Tu espacio</div><nav class="nav" id="sidebar"></nav><div class="side-bottom"><div class="levelcard"><div class="tiny">TU PROGRESO · XP</div><strong id="side-level">Nivel 1 · Inicio</strong><div class="levelbar"><i id="side-xp"></i></div><div class="tiny" id="side-xp-sub" style="margin-top:7px">0 / 250 XP</div></div><div class="side-foot">Tus datos quedan en este navegador. Haz respaldos periódicos.</div></div></aside><main class="main"><header class="topbar"><div><h1 id="page-title">Mi día</h1><div class="subheading" id="page-subtitle">Un espacio para decidir, actuar y mejorar.</div><span style="font-size:10px;color:var(--muted);letter-spacing:.04em" title="Versión de la ficha de actividades">PULSO · V9.4 · Agenda y sesiones</span></div><div class="top-actions"><div class="date-nav"><button data-action="prevDate" aria-label="Día anterior">‹</button><input type="date" id="main-date" aria-label="Fecha del plan"><button data-action="nextDate" aria-label="Día siguiente">›</button></div><button class="btn ghost small" data-action="goToday">Hoy</button><button class="btn primary small" data-action="newTask">＋ Tarea</button><button class="btn ghost small" data-action="startTimer" title="Iniciar sesión libre de 15 minutos">⏱ Timer</button><button class="btn ghost small" data-action="startGeneralStopwatch" title="Cronómetro independiente">⏱ Cronómetro</button><button type="button" class="btn ghost small" data-page="relojes">◷ Relojes</button><button type="button" class="btn ghost small" data-action="pulsoAccount">☁ Mi cuenta</button><button type="button" class="btn ghost small" data-action="exportJSON">↓ Respaldo</button></div></header><div id="content"></div></main><nav class="mobile-nav" id="mobile-nav"></nav></div>
@@ -359,6 +370,7 @@ function isDailyRoutine(task){
  return task.recurrence==='daily'||(task.required&&dailyRoutineTitles.get(task.habitId)===task.title);
 }
 function agendaHasOpenEditor(){
+ if(document.body.classList.contains('agenda-drag-active'))return true;
  return !!document.querySelector('.modal-wrap.visible, .task-inline-sheet, .app input:not([type=checkbox]):focus, .app textarea:focus, .app select:focus');
 }
 function rolloverAgenda(today){
@@ -530,10 +542,10 @@ function compactTaskRow(t){
  const open=ui.expandedTaskId===t.id;
  const logged=sumSec(db.sessions.filter(s=>s.taskId===t.id));
  const extra=db.sessions.filter(s=>s.taskId===t.id).reduce((n,s)=>n+num(s.nonProductiveSeconds),0);
- return '<article class="task pulso-zen-row '+(open?'is-open ':'')+(t.done?'done':'')+'" data-task="'+E(t.id)+'" draggable="true">'+
+ return '<article class="task pulso-zen-row '+(open?'is-open ':'')+(t.done?'done':'')+'" data-task="'+E(t.id)+'" draggable="false">'+
  '<div class="pulso-zen-line">'+
  '<input class="check-task pulso-zen-check" type="checkbox" data-action="toggleTask" data-id="'+E(t.id)+'" '+(t.done?'checked':'')+' aria-label="Completar '+E(t.title)+'">'+
- '<button type="button" class="pulso-zen-title" data-action="toggleTaskDetails" data-id="'+E(t.id)+'" aria-expanded="'+(open?'true':'false')+'" title="Mostrar u ocultar los detalles">'+E(t.title)+'</button>'+planOrderControls(t)+
+ '<button type="button" class="pulso-zen-title" data-action="toggleTaskDetails" data-id="'+E(t.id)+'" aria-expanded="'+(open?'true':'false')+'" title="Mostrar u ocultar los detalles">'+E(t.title)+'</button>'+planOrderControls(t)+'<button type="button" class="agenda-drag-handle" aria-label="Mover '+E(t.title)+'" title="Arrastra para mover · toca para elegir destino">⠿</button>'+
  '</div>'+
  (open?renderInlineTaskSheet(t,logged,extra):'')+'</article>';
 }
@@ -957,8 +969,115 @@ if(f.getAttribute('id')==='timer-end-form'){let t=db.timer;if(!t)return;let elap
 document.addEventListener('click',e=>{let b=e.target.closest('#timer-dock [data-action]');if(!b)return;switch(b.dataset.action){case'pauseTimer':timerPause();break;case'resumeTimer':timerResume();break;case'endTimer':timerEnd();break}});
 document.addEventListener('change',e=>{if(e.target.id==='import-file'){restoreFile(e.target.files?.[0]);e.target.value=''}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('modal-wrap').classList.contains('visible'))closeModal()});
-// Drag and drop support for desktop. Arrow buttons work on touch devices.
-let dragged=null;root.addEventListener('dragstart',e=>{let el=e.target.closest('.task');if(!el)return;if(document.querySelector('.task-inline-sheet')||e.target.closest('button,input,select,textarea')){e.preventDefault();return;}dragged=el.dataset.task;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragged)});root.addEventListener('dragend',e=>{e.target.closest('.task')?.classList.remove('dragging');document.querySelectorAll('.dragover,.over').forEach(x=>x.classList.remove('dragover','over'));dragged=null});root.addEventListener('dragover',e=>{let list=e.target.closest('[data-drop]');if(!list||!dragged)return;e.preventDefault();list.closest('.block-card')?.classList.add('over');document.querySelectorAll('.task.dragover').forEach(x=>x.classList.remove('dragover'));let over=e.target.closest('.task');if(over&&over.dataset.task!==dragged)over.classList.add('dragover')});root.addEventListener('dragleave',e=>{let block=e.target.closest('.block-card');if(block&&!block.contains(e.relatedTarget))block.classList.remove('over')});root.addEventListener('drop',e=>{let list=e.target.closest('[data-drop]');if(!list||!dragged)return;e.preventDefault();let moved=taskFromId(dragged),block=list.dataset.drop,over=e.target.closest('.task');if(!moved)return;let destination=blockTasks(block).filter(x=>x.id!==dragged),idx=over?destination.findIndex(x=>x.id===over.dataset.task):-1;if(idx<0)idx=destination.length;destination.splice(idx,0,moved);moved.block=block;moved.category=list.dataset.category||taskCategory(moved);destination.forEach((t,i)=>t.order=i);save();render();dragged=null;toast('Orden del plan actualizado')});
+
+/* Reorder the real task, never clone it. Both desktop and touch share this path. */
+function moveAgendaTask(id,block,category,anchorId,after){
+ const task=taskFromId(id);
+ if(!task||!BLOCKS.some(b=>b.id===block)||!['office','movement'].includes(category)||anchorId===id)return false;
+ const oldBlock=task.block,oldCategory=taskCategory(task);
+ const previous=dayTasks(ui.date).filter(t=>t.block===oldBlock||t.block===block).map(t=>({t,block:t.block,order:t.order,category:t.category,hasCategory:Object.hasOwn(t,'category')}));
+ const dest=blockTasks(block).filter(t=>t.id!==id);
+ let index=dest.findIndex(t=>t.id===anchorId&&taskCategory(t)===category);
+ if(index>=0){if(after)index++;}
+ else {index=dest.reduce((last,t,i)=>taskCategory(t)===category?i+1:last,-1);if(index<0)index=dest.length;}
+ const oldPeers=blockTasks(oldBlock).filter(t=>taskCategory(t)===oldCategory).map(t=>t.id);
+ dest.splice(index,0,task);
+ if(oldBlock===block&&oldCategory===category&&dest.filter(t=>taskCategory(t)===category).map(t=>t.id).join('|')===oldPeers.join('|'))return false;
+ task.block=block;task.category=category;
+ dest.forEach((t,i)=>t.order=i);
+ if(oldBlock!==block)blockTasks(oldBlock).forEach((t,i)=>t.order=i);
+ save();
+ if(!storageOK){previous.forEach(x=>{x.t.block=x.block;x.t.order=x.order;if(x.hasCategory)x.t.category=x.category;else delete x.t.category;});return false;}
+ render();toast('Tarea movida · '+(category==='office'?'Oficina':'Movimiento')+' · '+BLOCKS.find(b=>b.id===block).title);
+ return true;
+}
+let agendaDrag=null,agendaDragFrame=0,agendaDragClickUntil=0;
+function clearAgendaDrop(){
+ document.querySelectorAll('.agenda-drop-target,.agenda-drop-before,.agenda-drop-after').forEach(el=>el.classList.remove('agenda-drop-target','agenda-drop-before','agenda-drop-after'));
+}
+function agendaDropAt(x,y,id){
+ const hit=document.elementFromPoint(x,y);
+ const lane=hit?.closest('.agenda-lane');
+ const list=hit?.closest('[data-drop][data-category]')||lane?.querySelector('[data-drop][data-category]');
+ if(!list||!root.contains(list))return null;
+ const rows=[...list.querySelectorAll(':scope > .task')];
+ if(rows.some(row=>row.dataset.task===id&&y>=row.getBoundingClientRect().top&&y<=row.getBoundingClientRect().bottom))return {list,self:true};
+ const others=rows.filter(row=>row.dataset.task!==id);
+ const next=others.find(row=>y<row.getBoundingClientRect().top+row.getBoundingClientRect().height/2);
+ const anchor=next||others.at(-1)||null;
+ return {list,anchor,after:!next};
+}
+function paintAgendaDrop(d){
+ clearAgendaDrop();
+ const target=agendaDropAt(d.x,d.y,d.id);
+ if(!target||target.self)return;
+ target.list.closest('.agenda-lane')?.classList.add('agenda-drop-target');
+ if(target.anchor)target.anchor.classList.add(target.after?'agenda-drop-after':'agenda-drop-before');
+}
+function finishAgendaDrag(e,cancel=false){
+ const d=agendaDrag;if(!d||e&&e.pointerId!==d.pointer)return;
+ const target=!cancel&&d.started&&d.row.isConnected&&ui.date===d.date&&ui.page===d.page?agendaDropAt(d.x,d.y,d.id):null;
+ agendaDrag=null;cancelAnimationFrame(agendaDragFrame);agendaDragFrame=0;
+ d.ghost?.remove();d.row.classList.remove('agenda-drag-source');document.body.classList.remove('agenda-drag-active');clearAgendaDrop();
+ try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer);}catch{}
+ if(d.started)agendaDragClickUntil=Date.now()+450;
+ if(target&&!target.self)moveAgendaTask(d.id,target.list.dataset.drop,target.list.dataset.category,target.anchor?.dataset.task,target.after);
+}
+function agendaDragTick(){
+ const d=agendaDrag;if(!d||!d.started)return;
+ if(!d.row.isConnected||ui.date!==d.date||ui.page!==d.page){finishAgendaDrag(null,true);return;}
+ const h=window.innerHeight,edge=Math.min(110,h*.22);
+ const speed=d.y<edge?-Math.ceil(20*(edge-d.y)/edge):d.y>h-edge?Math.ceil(20*(d.y-h+edge)/edge):0;
+ if(speed)window.scrollBy(0,Math.max(-22,Math.min(22,speed)));
+ paintAgendaDrop(d);
+ agendaDragFrame=requestAnimationFrame(agendaDragTick);
+}
+root.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.agenda-drag-handle');
+ if(!handle||!e.isPrimary||e.button!==0||agendaDrag)return;
+ if(document.querySelector('.task-inline-sheet,.modal-wrap.visible')){toast('Cierra los detalles antes de arrastrar.');return;}
+ const row=handle.closest('.task'),task=taskFromId(row?.dataset.task);
+ if(!task)return;
+ agendaDrag={handle,row,id:task.id,date:ui.date,page:ui.page,pointer:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,started:false,title:task.title};
+ try{handle.setPointerCapture(e.pointerId);}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ const d=agendaDrag;if(!d||e.pointerId!==d.pointer)return;
+ d.x=e.clientX;d.y=e.clientY;
+ if(!d.started&&Math.hypot(d.x-d.startX,d.y-d.startY)<7)return;
+ if(!d.started){
+  d.started=true;d.row.classList.add('agenda-drag-source');document.body.classList.add('agenda-drag-active');
+  const ghost=document.createElement('div');ghost.className='agenda-drag-ghost';ghost.textContent='⠿  '+d.title;document.body.appendChild(ghost);d.ghost=ghost;
+  agendaDragFrame=requestAnimationFrame(agendaDragTick);
+ }
+ if(e.cancelable)e.preventDefault();
+ d.ghost.style.left=Math.max(6,Math.min(window.innerWidth-d.ghost.offsetWidth-6,d.x+12))+'px';
+ d.ghost.style.top=Math.max(5,Math.min(window.innerHeight-d.ghost.offsetHeight-5,d.y-52))+'px';
+ paintAgendaDrop(d);
+},{passive:false});
+document.addEventListener('pointerup',e=>{if(agendaDrag&&e.pointerId===agendaDrag.pointer){agendaDrag.x=e.clientX;agendaDrag.y=e.clientY;finishAgendaDrag(e);}});
+document.addEventListener('pointercancel',e=>finishAgendaDrag(e,true));
+root.addEventListener('lostpointercapture',e=>{if(agendaDrag&&e.pointerId===agendaDrag.pointer)finishAgendaDrag(e,true);});
+window.addEventListener('blur',()=>finishAgendaDrag(null,true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishAgendaDrag(null,true);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&agendaDrag)finishAgendaDrag(null,true);});
+root.addEventListener('contextmenu',e=>{if(e.target.closest('.agenda-drag-handle'))e.preventDefault();});
+root.addEventListener('click',e=>{
+ const h=e.target.closest('.agenda-drag-handle');
+ if(!h)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(Date.now()<agendaDragClickUntil||document.querySelector('.task-inline-sheet,.modal-wrap.visible'))return;
+ const task=taskFromId(h.closest('.task')?.dataset.task);if(!task)return;
+ modal(modalHead('Mover tarea')+'<p class="muted">'+E(task.title)+'</p><form id="agenda-move-form"><div class="field"><label for="agenda-move-block">Bloque horario</label><select id="agenda-move-block">'+BLOCKS.map(b=>'<option value="'+E(b.id)+'" '+(task.block===b.id?'selected':'')+'>'+E(b.start+' · '+b.title)+'</option>').join('')+'</select></div><div class="field"><label for="agenda-move-category">Categoría</label><select id="agenda-move-category"><option value="office" '+(taskCategory(task)==='office'?'selected':'')+'>Oficina</option><option value="movement" '+(taskCategory(task)==='movement'?'selected':'')+'>Movimiento</option></select></div><button class="btn primary" type="submit">Mover al final de la categoría</button></form>');
+ document.getElementById('agenda-move-form').addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();const b=document.getElementById('agenda-move-block').value,c=document.getElementById('agenda-move-category').value;closeModal();moveAgendaTask(task.id,b,c,null,true);});
+},true);
+/* Native HTML drag remains available for older/detailed task rows, not the touch handle. */
+let dragged=null;
+root.addEventListener('dragstart',e=>{const el=e.target.closest('.task');if(!el)return;if(el.classList.contains('pulso-zen-row')||document.querySelector('.task-inline-sheet')||e.target.closest('button,input,select,textarea')){e.preventDefault();return;}dragged=el.dataset.task;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragged);});
+root.addEventListener('dragend',()=>{document.querySelectorAll('.task.dragging').forEach(x=>x.classList.remove('dragging'));clearAgendaDrop();dragged=null;});
+root.addEventListener('dragover',e=>{const list=e.target.closest('[data-drop]');if(dragged&&list)e.preventDefault();});
+root.addEventListener('drop',e=>{const list=e.target.closest('[data-drop]');if(!dragged||!list)return;e.preventDefault();const task=taskFromId(dragged),over=e.target.closest('.task');if(task)moveAgendaTask(dragged,list.dataset.drop,list.dataset.category||taskCategory(task),over?.dataset.task,over?e.clientY>over.getBoundingClientRect().top+over.getBoundingClientRect().height/2:true);dragged=null;});
+
 
 root.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(!b)return;switch(b.dataset.action){
  case 'moveMorning':{let d=ensureDay(ui.date),start=d.startTime||'08:00',mins=Number(start.slice(0,2))*60+Number(start.slice(3)),target=BLOCKS.find(x=>{let a=Number(x.start.slice(0,2))*60+Number(x.start.slice(3)),end=x.end==='00:00'?1440:Number(x.end.slice(0,2))*60+Number(x.end.slice(3));return mins>=a&&mins<end&&x.id!=='b7'})||BLOCKS[0];let arr=d.tasks.filter(t=>t.block==='b1'&&!t.done);arr.forEach((t,i)=>{t.block=target.id;t.order=blockTasks(target.id).length+i;if(i===0)t.actualStart=start});save();render();toast(arr.length+' tareas de inicio movidas a '+target.title);break}
@@ -1191,6 +1310,7 @@ window.addEventListener('pageshow',()=>refreshAgendaDay());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAgendaDay();});
 setInterval(()=>refreshAgendaDay(),15000);
 document.addEventListener('pulso-cloud-applied',()=>{
+ finishAgendaDrag(null,true);
  const saved=localStorage.getItem(KEY);
  if(!saved)return;
  db=JSON.parse(saved);
