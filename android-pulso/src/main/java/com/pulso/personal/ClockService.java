@@ -120,7 +120,9 @@ public class ClockService extends Service{
   });
   action(actions,pause);
   action(actions,control("↪","Guardar tiempo y liberar reloj",PulsoSkin.TEXT,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("release-session",kind,0)));
-  action(actions,control("✓","Finalizar sesión en PULSO",PulsoSkin.GREEN,PulsoSkin.PANEL,PulsoSkin.STROKE,()->open("finish-session",kind)));
+  action(actions,control("✓","Guardar tiempo",PulsoSkin.GREEN,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("finish-session",kind,0)));
+  Button more=control("⋯","Opciones del reloj",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->{});
+  more.setOnClickListener(v->{PopupMenu menu=new PopupMenu(this,more);menu.getMenu().add("Reiniciar");menu.getMenu().add("Descartar");menu.setOnMenuItemClickListener(item->{open("Reiniciar".contentEquals(item.getTitle())?"restart-session":"discard-session",kind);return true;});menu.show();});action(actions,more);
   if(watch){watchValue=value;watchTitle=title;watchMode=mode;pauseWatch=pause;}
   else{timerValue=value;timerTitle=title;timerMode=mode;pauseTimer=pause;}
   return row;
@@ -133,7 +135,7 @@ public class ClockService extends Service{
  }
  JSONObject clock(String k){JSONObject s=MainActivity.state;return s==null?null:s.optJSONObject(k);}
  boolean fresh(){return MainActivity.current.get()!=null&&MainActivity.stateAt>0&&SystemClock.elapsedRealtime()-MainActivity.stateAt<7000;}
- void command(String action,String kind,int min){MainActivity a=MainActivity.current.get();if(!fresh()||a==null||!a.send(action,kind,min))Toast.makeText(this,"Abre PULSO para recuperar la conexión",Toast.LENGTH_SHORT).show();}
+ void command(String action,String kind,int min){MainActivity a=MainActivity.current.get();if(a==null||!a.send(action,kind,min)){Toast.makeText(this,"Abre PULSO para recuperar la conexión",Toast.LENGTH_SHORT).show();}}
  void open(String action,String kind){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("action",action).putExtra("kind",kind).putExtra("overlayToken",MainActivity.OVERLAY_TOKEN));}
  long elapsed(JSONObject t){long e=t.optLong("elapsed");if(t.optBoolean("running"))e+=Math.max(0,(System.currentTimeMillis()-t.optLong("startedAt"))/1000);return Math.max(0,e);}
  String fmt(long e){return String.format(Locale.US,"%02d:%02d:%02d",e/3600,e/60%60,e%60);}
@@ -143,7 +145,8 @@ public class ClockService extends Service{
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
   if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
   if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
-  status.setText(!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
+  MainActivity a=MainActivity.current.get();boolean pending=a!=null&&a.clockCommandPending;
+  status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
   JSONObject task=activeTask(t);String signature=(expanded?"1":"0")+(task==null?"":task.toString())+fresh();
   if(!signature.equals(structure)){structure=signature;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"OBJETIVO O RESULTADO",10,PulsoSkin.BLUE);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12,PulsoSkin.TEXT);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
    ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(PulsoSkin.TEXT);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(PulsoSkin.BLUE));box.setChecked(step.optBoolean("done"));box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else v.setEnabled(false);});steps.addView(box);}
