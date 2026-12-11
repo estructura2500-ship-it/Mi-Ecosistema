@@ -244,6 +244,15 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .agenda-overview .agenda-overall-meter{height:4px;border-radius:20px;background:var(--stroke);overflow:hidden;flex:0 0 100%}
 .agenda-overview .agenda-overall-meter i{display:block;height:100%;background:var(--green);border-radius:20px}
 .pulso-zen-groups.agenda-timeline{gap:0}
+.agenda-jump{position:sticky;top:0;z-index:25;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:7px;width:min(100%,520px);margin:0 0 12px;padding:5px;background:var(--panel);border:1px solid var(--stroke2);border-radius:13px;box-shadow:0 5px 12px #0003}
+.agenda-jump button,.agenda-jump select{min-height:44px;border:1px solid var(--stroke2);border-radius:9px;background:var(--panel2);color:var(--text)}
+.agenda-jump button{font-size:18px;line-height:1}
+.agenda-jump select{display:block;width:100%;min-width:0;padding:0 7px;font-size:13px;font-weight:700;text-overflow:ellipsis}
+.agenda-jump button:disabled{opacity:.35}
+.agenda-block-empty .agenda-lane .pulso-zen-list{min-height:0}
+.agenda-block-empty .pulso-zen-empty{padding:6px 4px}
+@media(max-width:760px){.agenda-jump{top:env(safe-area-inset-top, 0px)}}
+
 .agenda-entry{display:grid;grid-template-columns:78px minmax(0,1fr);gap:15px;position:relative;padding-bottom:12px;--agenda-tone:#91aaff}
 .agenda-entry:last-child{padding-bottom:0}
 .agenda-rail{position:relative;display:flex;flex-direction:column;align-items:flex-end;padding:12px 13px 0 0;text-align:right;min-width:0}
@@ -282,14 +291,8 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .agenda-lane.movement-lane .pulso-zen-row{background:#123b34;border-color:#28675a}
 .agenda-lane.movement-lane .pulso-zen-row:hover{background:#185044;border-color:#3c947e}
 .agenda-lane .pulso-zen-list{min-height:64px;padding:8px}
-.overdue-panel{margin-top:15px;border:1px solid #7652ad;background:linear-gradient(145deg,#302044,#21182f);border-radius:20px;padding:17px;box-shadow:0 16px 45px #160e244d}
-.overdue-panel h3{margin:0;font-size:17px;color:#eadbff}
-.overdue-panel .overdue-intro{margin:3px 0 12px;color:#c3b0e1;font-size:12px}
-.overdue-panel .agenda-lane{background:#251a35;border-color:#5e447f}
-.overdue-panel .agenda-lane-head{background:#4a3763;color:#f0e5ff}
-.overdue-origin{font-size:11px;color:#d0b9f2;margin:4px 0 6px 38px}
 #timer-dock{display:none!important}
-@media(max-width:560px){.agenda-lanes{grid-template-columns:1fr;gap:9px}.overdue-panel{padding:12px}}
+@media(max-width:560px){.agenda-lanes{grid-template-columns:1fr;gap:9px}}
 </style>
 </head>
 <body>
@@ -494,8 +497,8 @@ function taskFromId(id){return dayTasks(ui.date).find(t=>t.id===id)}
 function toggleTask(id){let t=taskFromId(id);if(!t)return;t.done=!t.done;t.completedAt=t.done?new Date().toISOString():null;save();render();toast(t.done?'Tarea completada'+(t.habitId?' · hábito actualizado':''):'Tarea marcada como pendiente')}
 function toggleHabit(id,date){let h=db.habits.find(h=>h.id===id);if(!h||date>nowDate()||!habitActiveAt(h,date))return;let fromTask=dayTasks(date).some(t=>t.done&&t.habitId===id);if(fromTask){toast('Este hábito se completó por una tarea. Desmarca esa tarea para quitar el check.');return}if(!db.manual[date])db.manual[date]={};db.manual[date][id]=!db.manual[date][id];save();render()}
 function planLanePeers(task){
- const overdue=taskIsOverdue(task),category=taskCategory(task);
- return blockTasks(task.block).filter(t=>taskCategory(t)===category&&taskIsOverdue(t)===overdue&&(overdue||!db.settings.compactHideDone||!t.done));
+ const category=taskCategory(task);
+ return blockTasks(task.block).filter(t=>taskCategory(t)===category&&(!db.settings.compactHideDone||!t.done));
 }
 function moveTask(id,dir){
  const task=taskFromId(id);
@@ -1095,13 +1098,6 @@ function taskCategory(t){
  if(['calistenia','baloncesto','patinaje','baile'].includes(area)||/\b(caminar|caminata|estirar|estiramiento|ejercicio|entrenar|calistenia|basket|baloncesto|patinaje|baile|movilidad|calentamiento|fisioterapia|rutina fisica)\b/.test(text))return 'movement';
  return 'office';
 }
-function taskIsOverdue(t,date=ui.date){
- if(!t||t.done||date>nowDate())return false;
- if(date<nowDate())return true;
- const b=BLOCKS.find(x=>x.id===t.block);if(!b)return false;
- const [h,m]=b.end.split(':').map(Number),end=h*60+m===0?1440:h*60+m,now=new Date(),mins=now.getHours()*60+now.getMinutes();
- return mins>=end;
-}
 const pulsoOriginalCompactTaskRow=compactTaskRow;
 compactTaskRow=function(t){
  let out=pulsoOriginalCompactTaskRow(t).replace('<article class="task pulso-zen-row','<article class="task '+taskCategory(t)+' pulso-zen-row');
@@ -1117,29 +1113,70 @@ taskModal=function(id=null,block='b2'){
  field.innerHTML='<label>Categoría</label><select name="category"><option value="office" '+(selected==='office'?'selected':'')+'>Oficina</option><option value="movement" '+(selected==='movement'?'selected':'')+'>Movimiento</option></select>';
  blockField.after(field);
 };
-function overduePlanPanel(tasks){
- if(!tasks.length)return '';
- const lane=(category,label)=>{
-  const rows=tasks.filter(t=>taskCategory(t)===category);
-  return '<section class="agenda-lane '+(category==='movement'?'movement-lane':'office-lane')+'"><div class="agenda-lane-head"><span>'+label+'</span><small>'+rows.length+'</small></div><div class="task-list pulso-zen-list">'+(rows.length?rows.map(t=>{const b=BLOCKS.find(x=>x.id===t.block);return '<div class="overdue-item"><div class="overdue-origin">'+(b?E(b.title+' · '+b.start+'–'+b.end):'Bloque anterior')+'</div>'+compactTaskRow(t)+'</div>'}).join(''):'<div class="pulso-zen-empty">Nada pendiente aquí</div>')+'</div></section>';
- };
- return '<section class="overdue-panel"><h3>⏳ Pendientes de bloques anteriores</h3><p class="overdue-intro">Tareas sin marcar cuyo bloque ya terminó. Puedes completarlas o reprogramarlas.</p><div class="agenda-lanes">'+lane('office','Oficina')+lane('movement','Movimiento')+'</div></section>';
+function renderAgendaJump(){
+ const index=Math.max(0,BLOCKS.findIndex(b=>b.id===ui.agendaBlock));
+ return '<nav id="pulso-plan-jump" class="agenda-jump" aria-label="Navegación por bloques del día">'+
+ '<button type="button" data-agenda-jump-dir="-1" aria-label="Ir al bloque anterior" title="Bloque anterior"'+(index===0?' disabled':'')+'>↑</button>'+
+ '<select id="pulso-plan-block-select" aria-label="Ir a un bloque del día">'+BLOCKS.map((b,i)=>'<option value="'+E(b.id)+'"'+(i===index?' selected':'')+'>'+E(b.start+' · '+b.title)+'</option>').join('')+'</select>'+
+ '<button type="button" data-agenda-jump-dir="1" aria-label="Ir al bloque siguiente" title="Bloque siguiente"'+(index===BLOCKS.length-1?' disabled':'')+'>↓</button></nav>';
 }
+function setAgendaJumpBlock(block){
+ const index=BLOCKS.findIndex(b=>b.id===block);
+ const nav=document.getElementById('pulso-plan-jump');
+ if(index<0||!nav)return;
+ ui.agendaBlock=block;
+ nav.querySelector('select').value=block;
+ nav.querySelector('[data-agenda-jump-dir="-1"]').disabled=index===0;
+ nav.querySelector('[data-agenda-jump-dir="1"]').disabled=index===BLOCKS.length-1;
+}
+let agendaManualScroll=false,agendaScrollFrame=0;
+function jumpToAgendaBlock(block){
+ const target=document.getElementById('pulso-plan-block-'+block),nav=document.getElementById('pulso-plan-jump');
+ if(!target||!nav)return;
+ agendaManualScroll=false;
+ setAgendaJumpBlock(block);
+ const stickyTop=parseFloat(getComputedStyle(nav).top)||0;
+ const top=window.scrollY+target.getBoundingClientRect().top-nav.offsetHeight-stickyTop-8;
+ window.scrollTo({top:Math.max(0,top),behavior:'instant'});
+}
+root.addEventListener('click',e=>{
+ const button=e.target.closest('[data-agenda-jump-dir]');if(!button)return;
+ const current=document.getElementById('pulso-plan-block-select')?.value;
+ const next=BLOCKS[BLOCKS.findIndex(b=>b.id===current)+Number(button.dataset.agendaJumpDir)];
+ if(next)jumpToAgendaBlock(next.id);
+});
+root.addEventListener('change',e=>{
+ if(e.target.id==='pulso-plan-block-select')jumpToAgendaBlock(e.target.value);
+});
+for(const event of ['wheel','touchmove','pointerdown'])window.addEventListener(event,()=>{agendaManualScroll=true;},{passive:true});
+window.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End',' ','ArrowUp','ArrowDown'].includes(e.key))agendaManualScroll=true;});
+window.addEventListener('scroll',()=>{
+ if(!agendaManualScroll||agendaScrollFrame)return;
+ agendaScrollFrame=requestAnimationFrame(()=>{
+  agendaScrollFrame=0;
+  const nav=document.getElementById('pulso-plan-jump');if(!nav||!agendaManualScroll)return;
+  const cutoff=nav.getBoundingClientRect().bottom+18;
+  let current=BLOCKS[0];
+  for(const b of BLOCKS){
+   const section=document.getElementById('pulso-plan-block-'+b.id);
+   if(section&&section.getBoundingClientRect().top<=cutoff)current=b;
+  }
+  setAgendaJumpBlock(current.id);
+ });
+},{passive:true});
 function renderCompactPlan(){
  const day=ensureDay(ui.date),all=day.tasks,done=all.filter(t=>t.done).length,hide=!!db.settings.compactHideDone;
- const late=all.filter(t=>taskIsOverdue(t,ui.date)).sort((a,b)=>BLOCKS.findIndex(x=>x.id===a.block)-BLOCKS.findIndex(x=>x.id===b.block)||num(a.order)-num(b.order)),lateIds=new Set(late.map(t=>t.id));
  const tones=['#85b8a5','#92aaf0','#dab88c','#b4a1d8','#e1a4a1','#8a9ed4','#a0afc4'];
  const moments=['Comienzo','Enfoque','Pausa y avance','Continuidad','Transición','Último enfoque','Descanso'];
  const sections=BLOCKS.map((b,i)=>{
-  const entries=blockTasks(b.id,ui.date),regular=entries.filter(t=>!lateIds.has(t.id)),complete=entries.filter(t=>t.done).length;
-  if(!entries.length||!regular.length)return '';
+  const entries=blockTasks(b.id,ui.date),complete=entries.filter(t=>t.done).length;
   const lane=(category,label,sub)=>{
-   const rows=regular.filter(t=>taskCategory(t)===category&&(hide?!t.done:true));
+   const rows=entries.filter(t=>taskCategory(t)===category&&(hide?!t.done:true));
    return '<section class="agenda-lane '+(category==='movement'?'movement-lane':'office-lane')+'"><div class="agenda-lane-head"><span>'+label+'</span><small>'+sub+' · '+rows.length+'</small></div><div class="task-list pulso-zen-list" data-drop="'+E(b.id)+'" data-category="'+category+'">'+(rows.length?rows.map(compactTaskRow).join(''):'<div class="pulso-zen-empty">Sin tareas en esta categoría</div>')+'</div></section>';
   };
-  return '<div class="agenda-entry" style="--agenda-tone:'+tones[i]+'"><div class="agenda-rail" aria-label="'+E(b.start+' a '+b.end)+'"><span class="agenda-start">'+E(b.start)+'</span><span class="agenda-end">'+E(b.end)+'</span></div><section class="pulso-zen-group block-card" data-block-card="'+E(b.id)+'"><div class="pulso-zen-group-head"><div class="agenda-block-name"><span class="agenda-kicker">'+String(i+1).padStart(2,'0')+' · '+E(moments[i])+'</span><strong>'+E(b.title)+'</strong></div><div class="agenda-block-stats"><small>'+complete+'/'+entries.length+'</small><div class="agenda-block-meter" aria-label="Progreso del bloque"><i style="width:'+(entries.length?100*complete/entries.length:0)+'%"></i></div></div><button type="button" class="pulso-zen-add" data-action="newTaskBlock" data-block="'+E(b.id)+'" title="Añadir tarea" aria-label="Añadir tarea a '+E(b.title)+'">＋</button></div><div class="agenda-lanes">'+lane('office','Oficina','Tareas de escritorio')+lane('movement','Movimiento','Actividad física / movilidad')+'</div></section></div>';
- }).filter(Boolean);
- return '<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><label><input type="checkbox" id="compact-hide-done" '+(hide?'checked':'')+'> Ocultar completadas</label><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>'+(sections.length?'<div class="pulso-zen-groups agenda-timeline">'+sections.join('')+'</div>':(late.length?'':'<div class="empty-day">No hay tareas para este día.</div>'))+overduePlanPanel(late);
+  return '<div id="pulso-plan-block-'+E(b.id)+'" class="agenda-entry'+(!entries.length?' agenda-block-empty':'')+'" style="--agenda-tone:'+tones[i]+'"><div class="agenda-rail" aria-label="'+E(b.start+' a '+b.end)+'"><span class="agenda-start">'+E(b.start)+'</span><span class="agenda-end">'+E(b.end)+'</span></div><section class="pulso-zen-group block-card" data-block-card="'+E(b.id)+'"><div class="pulso-zen-group-head"><div class="agenda-block-name"><span class="agenda-kicker">'+String(i+1).padStart(2,'0')+' · '+E(moments[i])+'</span><strong>'+E(b.title)+'</strong></div><div class="agenda-block-stats"><small>'+complete+'/'+entries.length+'</small><div class="agenda-block-meter" aria-label="Progreso del bloque"><i style="width:'+(entries.length?100*complete/entries.length:0)+'%"></i></div></div><button type="button" class="pulso-zen-add" data-action="newTaskBlock" data-block="'+E(b.id)+'" title="Añadir tarea" aria-label="Añadir tarea a '+E(b.title)+'">＋</button></div><div class="agenda-lanes">'+lane('office','Oficina','Tareas de escritorio')+lane('movement','Movimiento','Actividad física / movilidad')+'</div></section></div>';
+ });
+ return '<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><label><input type="checkbox" id="compact-hide-done" '+(hide?'checked':'')+'> Ocultar completadas</label><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>' +renderAgendaJump()+'<div class="pulso-zen-groups agenda-timeline">'+sections.join('')+'</div>';
 }
 updateTimerDock=function(){
  const el=document.getElementById('timer-dock');
