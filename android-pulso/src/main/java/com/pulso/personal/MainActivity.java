@@ -57,36 +57,38 @@ public class MainActivity extends Activity {
   });
   floating.setOnClickListener(v->overlay());
   updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));
-  web.loadUrl(URL+"?view=plan");handler.post(poll);handler.postDelayed(()->updates.check(false),2500);
+  web.loadUrl(URL+"?view=plan");handler.post(poll);
  }
- void navigate(String view){if(!ready)return;web.evaluateJavascript("(function(){const b=document.querySelector('[data-page="+JSONObject.quote(view)+"]');if(b)b.click();else location.href="+JSONObject.quote(URL+"?view="+view)+";})()",null);}
+ void navigate(String view){if(!ready||(updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false)))return;web.evaluateJavascript("(function(){const b=document.querySelector('[data-page="+JSONObject.quote(view)+"]');if(b)b.click();else location.href="+JSONObject.quote(URL+"?view="+view)+";})()",null);}
  void installListener(){if(!ready||!trusted(web.getUrl()))return;
   web.evaluateJavascript("(function(){if(!window.__pulsoNativeListening){window.__pulsoNativeListening=true;window.addEventListener('message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.source==='PULSO_APP_TIMER_V2')window.__pulsoNativeState=e.data.state;});}window.postMessage({source:'PULSO_FLOAT_EXTENSION_V2',action:'request-state'},location.origin);})()",null);
  }
  Runnable poll=new Runnable(){public void run(){
-  if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)){
+  if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())){
    installListener();
-   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();consumeIntent(getIntent());}}}catch(Exception ignored){}});
+   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());}}}catch(Exception ignored){}});
 
   }
   handler.postDelayed(this,1000);
  }};
  void overlay(){
+  if(updates!=null&&updates.isRequired())return;
+  if(state==null||state.optBoolean("locked",false)||!ready||SystemClock.elapsedRealtime()-stateAt>7000){Toast.makeText(this,"Inicia sesión en PULSO y espera a que cargue la agenda.",Toast.LENGTH_SHORT).show();return;}
   if(ClockService.running){stopService(new Intent(this,ClockService.class));return;}
   if(!Settings.canDrawOverlays(this)){requestedOverlay=true;startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));return;}
   startOverlay();
  }
  void startOverlay(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},30);}startForegroundService(new Intent(this,ClockService.class));}
- @Override protected void onResume(){super.onResume();resumed=true;if(web!=null){web.onResume();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this))startOverlay();}}
+ @Override protected void onResume(){super.onResume();resumed=true;if(updates!=null)updates.resume();if(web!=null){web.onResume();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this)&&(updates==null||!updates.isRequired())&&state!=null&&!state.optBoolean("locked",false))startOverlay();}}
  @Override protected void onPause(){resumed=false;super.onPause();}
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);consumeIntent(i);}
- void consumeIntent(Intent i){if(!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if("finish-session".equals(action)&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
- boolean send(String action,String kind,int minutes){if(!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
+ void consumeIntent(Intent i){if((updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false))||!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if("finish-session".equals(action)&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
+ boolean send(String action,String kind,int minutes){if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
   JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action",action).put("kind",kind).put("minutes",minutes);
   web.evaluateJavascript("window.postMessage("+cmd.toString()+",location.origin)",null);return true;
  }catch(Exception e){return false;}}
- boolean step(JSONObject task,JSONObject step,boolean done){if(!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
+ boolean step(JSONObject task,JSONObject step,boolean done){if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
   JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action","update-task-step").put("id",task.getString("id")).put("date",task.getString("date")).put("stepId",step.getString("id")).put("done",done).put("requestId",java.util.UUID.randomUUID().toString());
   web.evaluateJavascript("window.postMessage("+cmd.toString()+",location.origin)",null);return true;
  }catch(Exception e){return false;}}
