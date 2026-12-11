@@ -23,6 +23,10 @@ public class MainActivity extends Activity {
  UpdateManager updates;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean resumed=false, ready=false, requestedOverlay=false;
+ boolean clockCommandPending=false;
+ String commandToken="";
+ static String clockFeedback="";
+ static long clockFeedbackAt=0;
  private boolean trusted(String url){
   try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&"estructura2500-ship-it.github.io".equals(u.getHost())&&u.getPort()==-1&&PATH.equals(u.getPath());}catch(Exception e){return false;}
  }
@@ -56,7 +60,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;ready=true;installListener();consumeIntent(getIntent());}
   });
   floating.setOnClickListener(v->overlay());
-  updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));
+  updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));update.setOnLongClickListener(v->{updates.installationHelp();return true;});
   web.loadUrl(URL+"?view=plan");handler.post(poll);
  }
  void navigate(String view){if(!ready||(updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false)))return;web.evaluateJavascript("(function(){const b=document.querySelector('[data-page="+JSONObject.quote(view)+"]');if(b)b.click();else location.href="+JSONObject.quote(URL+"?view="+view)+";})()",null);}
@@ -64,7 +68,7 @@ public class MainActivity extends Activity {
   web.evaluateJavascript("(function(){if(!window.__pulsoNativeListening){window.__pulsoNativeListening=true;window.addEventListener('message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.source==='PULSO_APP_TIMER_V2')window.__pulsoNativeState=e.data.state;});}window.postMessage({source:'PULSO_FLOAT_EXTENSION_V2',action:'request-state'},location.origin);})()",null);
  }
  Runnable poll=new Runnable(){public void run(){
-  if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())){
+  if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())&&!clockCommandPending){
    installListener();
    web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());}}}catch(Exception ignored){}});
 
@@ -81,13 +85,28 @@ public class MainActivity extends Activity {
  void startOverlay(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},30);}startForegroundService(new Intent(this,ClockService.class));}
  @Override protected void onResume(){super.onResume();resumed=true;if(updates!=null)updates.resume();if(web!=null){web.onResume();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this)&&(updates==null||!updates.isRequired())&&state!=null&&!state.optBoolean("locked",false))startOverlay();}}
  @Override protected void onPause(){resumed=false;super.onPause();}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==81&&updates!=null)updates.installerReturned(result);}
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);consumeIntent(i);}
- void consumeIntent(Intent i){if((updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false))||!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if("finish-session".equals(action)&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
- boolean send(String action,String kind,int minutes){if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
-  JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action",action).put("kind",kind).put("minutes",minutes);
-  web.evaluateJavascript("window.postMessage("+cmd.toString()+",location.origin)",null);return true;
- }catch(Exception e){return false;}}
+ void consumeIntent(Intent i){if((updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false))||!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if(("finish-session".equals(action)||"restart-session".equals(action)||"discard-session".equals(action))&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
+ void feedback(String message){clockFeedback=message;clockFeedbackAt=SystemClock.elapsedRealtime();if(!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
+ boolean send(String action,String kind,int minutes){
+  if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl()))return false;
+  if(clockCommandPending){feedback("Espera la respuesta del reloj.");return true;}
+  try{
+   String token=java.util.UUID.randomUUID().toString();
+   JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action",action).put("kind",kind).put("minutes",minutes).put("requestId",token);
+   commandToken=token;clockCommandPending=true;feedback("");
+   web.evaluateJavascript("(function(){if(typeof window.PulsoClockCommand!=='function')return {ok:false,error:'Actualiza la página de PULSO.'};return window.PulsoClockCommand("+cmd.toString()+");})()",raw->{
+    if(!token.equals(commandToken))return;
+    commandToken="";clockCommandPending=false;
+    try{JSONObject reply=new JSONObject(raw);if(!reply.optBoolean("ok"))feedback(reply.optString("error","No se confirmó el cambio."));else {feedback("");installListener();}}
+    catch(Exception e){feedback("No se confirmó el cambio. Abre PULSO y comprueba el reloj.");}
+   });
+   handler.postDelayed(()->{if(token.equals(commandToken)){commandToken="";clockCommandPending=false;feedback("Sin confirmación. Abre PULSO y comprueba el reloj antes de repetir.");}},12000);
+   return true;
+  }catch(Exception e){clockCommandPending=false;commandToken="";return false;}
+ }
  boolean step(JSONObject task,JSONObject step,boolean done){if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
   JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action","update-task-step").put("id",task.getString("id")).put("date",task.getString("date")).put("stepId",step.getString("id")).put("done",done).put("requestId",java.util.UUID.randomUUID().toString());
   web.evaluateJavascript("window.postMessage("+cmd.toString()+",location.origin)",null);return true;
