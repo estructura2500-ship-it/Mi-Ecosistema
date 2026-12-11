@@ -145,7 +145,7 @@ public class ClockService extends Service{
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
   if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
   if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
-  MainActivity a=MainActivity.current.get();boolean pending=a!=null&&a.clockCommandPending;
+  MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
   status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
   JSONObject task=activeTask(t);String signature=(expanded?"1":"0")+(task==null?"":task.toString())+fresh();
   if(!signature.equals(structure)){structure=signature;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"OBJETIVO O RESULTADO",10,PulsoSkin.BLUE);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12,PulsoSkin.TEXT);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
