@@ -51,10 +51,11 @@ final class UpdateManager {
   if(gate==null||!gate.isShowing()){
    gate=new AlertDialog.Builder(activity).setTitle("Actualización obligatoria de PULSO")
     .setMessage("").setCancelable(false).setPositiveButton("Actualizar ahora",null)
-    .setNeutralButton("Comprobar versión",null).create();
+    .setNeutralButton("Comprobar versión",null).setNegativeButton("Ajustes",null).create();
    gate.setCanceledOnTouchOutside(false);gate.show();
-   gate.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{Release current=required;if(current!=null)download(current);});
+   gate.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{Release current=required;if(current!=null){if(!activity.getPackageManager().canRequestPackageInstalls())installationHelp();else download(current);}});
    gate.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->check(true));
+   gate.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->installationHelp());
   }
   gate.setMessage("Nueva versión "+required.name+" disponible. Instálala para seguir utilizando PULSO.\n\n"+required.notes+"\n\nTu información y los tiempos guardados se conservan si la firma coincide. No desinstales la aplicación. Android te pedirá confirmar la instalación."+(gateStatus.isEmpty()?"":"\n\n"+gateStatus));
   gate.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!busy.get());
@@ -130,10 +131,26 @@ final class UpdateManager {
    finally{busy.set(false);ui(()->{if(isRequired())showGate();});}
   },"pulso-update-download").start();
  }
+ private boolean samsung(){return "samsung".equalsIgnoreCase(Build.MANUFACTURER);}
+ private void openSettings(String action,Uri data){
+  try{Intent i=new Intent(action);if(data!=null)i.setData(data);activity.startActivity(i);}
+  catch(Exception e){try{activity.startActivity(new Intent(Settings.ACTION_SETTINGS));}catch(Exception ignored){message("Ajustes","Abre Ajustes manualmente.");}}
+ }
+ void installationHelp(){
+  new AlertDialog.Builder(activity).setTitle("Ayuda de instalación")
+   .setMessage(samsung()?"Si Samsung impide instalar la APK, revisa Ajustes → Seguridad y privacidad → Bloqueador automático. Si decides desactivarlo, hazlo solo durante esta actualización firmada y vuelve a activarlo al terminar. Después autoriza PULSO como origen de instalación si hace falta.":"Autoriza únicamente PULSO como origen de instalación. Puedes retirar ese permiso al terminar.")
+   .setPositiveButton("Permitir PULSO",(d,w)->openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())))
+   .setNeutralButton("Seguridad",(d,w)->openSettings(Settings.ACTION_SECURITY_SETTINGS,null)).setNegativeButton("Volver",null).show();
+ }
+ void installerReturned(int result){
+  if(isRequired()){status("Si Android no instaló la actualización, pulsa Ajustes y revisa los permisos de instalación o el Bloqueador automático de Samsung. No desinstales PULSO.");}
+ }
  private void install(){
-  if(!activity.getPackageManager().canRequestPackageInstalls()){
-   new AlertDialog.Builder(activity).setTitle("Permiso de instalación").setMessage("Permite instalar apps desde PULSO en Ajustes. Después vuelve a PULSO y pulsa Actualizar ahora. Puedes retirar el permiso al finalizar.").setNegativeButton("Cancelar",null).setPositiveButton("Abrir Ajustes",(d,w)->{try{activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())));}catch(Exception e){message("Permiso no disponible","Abre los ajustes de instalación de apps desconocidas.");}}).show();return;
-  }
-  try{Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.parse("content://"+activity.getPackageName()+".updates/pulso.apk"),"application/vnd.android.package-archive");i.setClipData(ClipData.newRawUri("PULSO",i.getData()));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);activity.startActivity(i);}catch(Exception e){message("No se pudo abrir el instalador","Vuelve a pulsar Actualizar.");}
+  if(!activity.getPackageManager().canRequestPackageInstalls()){installationHelp();return;}
+  try{
+   Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.parse("content://"+activity.getPackageName()+".updates/pulso.apk"),"application/vnd.android.package-archive");
+   i.setClipData(ClipData.newRawUri("PULSO",i.getData()));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.putExtra(Intent.EXTRA_RETURN_RESULT,true);
+   activity.startActivityForResult(i,81);
+  }catch(Exception e){status("Android impidió abrir el instalador. Revisa los ajustes.");installationHelp();}
  }
 }
