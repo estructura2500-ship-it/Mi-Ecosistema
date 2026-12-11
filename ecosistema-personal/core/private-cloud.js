@@ -26,6 +26,31 @@
   let session = readJson(SESSION_KEY);
   let dialog = null, statusText = '', busy = false, timer = null, conflictRemote = null;
   let applying = false, pendingSync = false;
+  const PULSO_SESSION_MS=30*24*60*60*1000;
+  let refreshing=null;
+  function pulsoSessionValid(candidate=session, now=Date.now()){
+    return !!(candidate?.access_token && candidate?.refresh_token && candidate?.user?.id && Number.isFinite(candidate.login_at) && candidate.login_at<=now && now-candidate.login_at<PULSO_SESSION_MS);
+  }
+  function pulsoAccountMatches(){const owner=localStorage.getItem(OWNER_PREFIX+'pulso');return !owner||owner===session?.user?.id;}
+  function pulsoLocked(){return appId==='pulso'&&(!pulsoSessionValid()||!pulsoAccountMatches());}
+  function refreshPulsoGate(){
+    if(appId!=='pulso'||!document.body)return;
+    const locked=pulsoLocked();
+    const shell=document.getElementById('shell');if(shell){shell.inert=locked;shell.setAttribute('aria-hidden',String(locked));}
+    document.body.classList.toggle('ecs-pulso-locked',locked);
+    if(locked){if(!dialog||dialog.hidden)openDialog();else renderDialog();}
+    else if(dialog&&!dialog.hidden){dialog.querySelector('.ecs-close').hidden=false;}
+  }
+  function expirePulsoSession(){
+    if(appId!=='pulso'||!session||pulsoSessionValid())return false;
+    const stored=readJson(SESSION_KEY);
+    if(stored?.refresh_token===session.refresh_token)nativeRemove.call(localStorage,SESSION_KEY);
+    session=null;conflictRemote=null;setStatus('Tu sesión de 30 días terminó. Entra de nuevo; tus datos guardados no se borran.');
+    return true;
+  }
+  // Existing sessions get a single migration timestamp; refreshing access tokens never resets the 30-day clock.
+  if(session?.access_token&&session?.refresh_token&&session?.user?.id&&!Number.isFinite(session.login_at)){session.login_at=Date.now();storeJson(SESSION_KEY,session);}
+  expirePulsoSession();
 
   function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
@@ -60,22 +85,46 @@
     }
     return data;
   }
-  function persistSession(data) {
-    session = {access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+Math.max(30,Number(data.expires_in||3600)-60)*1000,user:data.user};
+  function persistSession(data, loginAt=Date.now()) {
+    session = {access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+Math.max(30,Number(data.expires_in||3600)-60)*1000,user:data.user,login_at:loginAt};
     storeJson(SESSION_KEY,session);
   }
   async function getToken() {
+    if(expirePulsoSession()){refreshPulsoGate();throw new Error('Inicia sesión nuevamente.');}
     if(!session?.access_token) throw new Error('Inicia sesión para sincronizar.');
+    const stored=readJson(SESSION_KEY);
+    if(stored?.user?.id===session.user?.id && stored.refresh_token!==session.refresh_token && stored.expires_at>session.expires_at)session=stored;
     if(Date.now()<Number(session.expires_at||0)) return session.access_token;
-    const previous = session;
-    const refreshed = await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:previous.refresh_token}});
-    persistSession(refreshed);
-    return session.access_token;
+    if(refreshing)return refreshing;
+    const previous=session;
+    refreshing=(async()=>{
+      try{
+        const refreshed=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:previous.refresh_token}});
+        if(!session||session.refresh_token!==previous.refresh_token)throw new Error('La sesión cambió.');
+        persistSession(refreshed,previous.login_at||Date.now());
+        if(expirePulsoSession()){refreshPulsoGate();throw new Error('Inicia sesión nuevamente.');}
+        return session.access_token;
+      }catch(err){
+        const latest=readJson(SESSION_KEY);
+        if(latest?.user?.id===previous.user?.id&&latest.refresh_token!==previous.refresh_token&&latest.expires_at>Date.now()){
+          session=latest;if(!expirePulsoSession())return session.access_token;
+        }
+        if(appId==='pulso'&&[400,401,403].includes(err.status)&&session?.refresh_token===previous.refresh_token){
+          const cached=readJson(SESSION_KEY);
+          if(cached?.refresh_token===previous.refresh_token)nativeRemove.call(localStorage,SESSION_KEY);
+          session=null;conflictRemote=null;setStatus('La sesión dejó de estar activa. Vuelve a entrar; tus datos locales siguen guardados.');refreshPulsoGate();
+        }
+        throw err;
+      }finally{refreshing=null;}
+    })();
+    return refreshing;
   }
   async function signIn(email,password) {
     const data = await api('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
     persistSession(data); conflictRemote=null; setStatus('Sesión iniciada.');
     if(allowed) await sync();
+    refreshPulsoGate();
+    if(appId==='pulso'&&!pulsoLocked()&&!conflictRemote)closeDialog();
     return data;
   }
   async function signUp(email,password) {
@@ -91,7 +140,7 @@
     }catch(err){console.warn('No se pudo revocar la sesión remota; se eliminará la sesión local.',err);}
     nativeRemove.call(localStorage,SESSION_KEY); session=null; conflictRemote=null;
     setStatus('Sesión cerrada. Tus datos locales permanecen en este navegador.');
-    renderDialog();
+    refreshPulsoGate();renderDialog();
   }
   function getSnapshot() {
     if(!allowed)return null;
@@ -180,12 +229,13 @@
   // the user is done. Local saves still use the existing revision check.
   function pulsoEditing(){
     return appId==='pulso' && !!document.querySelector(
-      '.modal-wrap.visible, .task-inline-sheet, .app input:not([type=checkbox]):focus, .app textarea:focus, .app select:focus, .app [contenteditable=true]:focus');
+      '.modal-wrap.visible, .task-inline-sheet, .agenda-drag-active, .app input:not([type=checkbox]):focus, .app textarea:focus, .app select:focus, .app [contenteditable=true]:focus');
   }
   function syncPulsoWhenVisible(){
     if(appId==='pulso' && document.visibilityState==='visible' && !conflictRemote && (!dialog || dialog.hidden))sync();
   }
   async function sync(){
+    if(expirePulsoSession()){refreshPulsoGate();return;}
     if(!allowed || !session || !validConfig(config) || busy || !navigator.onLine)return;
     busy=true;
     let current=false;
@@ -242,23 +292,29 @@
   window.addEventListener('online',()=>sync());
   window.addEventListener('focus',()=>{if(allowed && !conflictRemote)sync();});
 
-  function closeDialog(){if(dialog)dialog.hidden=true;}
+  function closeDialog(){if(dialog&&!pulsoLocked())dialog.hidden=true;}
   function renderDialog(){
     if(!dialog||dialog.hidden)return;
     const area=dialog.querySelector('#ecosistema-cloud-body');
+    dialog.querySelector('.ecs-close').hidden=pulsoLocked();
     const configuredOK=validConfig(config);
     const conf='<h3>Configurar nube privada</h3><p class="ecs-muted">Este paso se hace una vez, después de crear el proyecto y activar las políticas de seguridad.</p><form id="ecs-config-form"><label>URL de Supabase<input name="url" type="url" placeholder="https://tu-proyecto.supabase.co" required></label><label>Clave pública (publishable/anon)<input name="key" autocomplete="off" required></label><button type="submit">Guardar conexión</button></form><p class="ecs-muted">Nunca ingreses aquí una clave service_role o secret. No se envían datos a GitHub.</p>';
     const login='<h3>Tu cuenta privada</h3><p class="ecs-muted">Inicia sesión para proteger y sincronizar tus registros.</p><form id="ecs-login-form"><label>Correo<input name="email" type="email" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><div class="ecs-actions"><button type="submit">Iniciar sesión</button><button type="button" id="ecs-register">Crear cuenta</button></div></form><button type="button" id="ecs-reconfigure" class="ecs-secondary">Cambiar proyecto Supabase</button>';
     const account='<h3>Cuenta conectada</h3><p>'+escapeHtml(session?.user?.email||'Cuenta privada')+'</p><p class="ecs-muted">'+(allowed?'Aplicación: '+escapeHtml(appId):'Abre una aplicación para sincronizar sus registros.')+'</p><div class="ecs-actions"><button id="ecs-sync" type="button" '+(allowed?'':'disabled')+'>Sincronizar ahora</button>'+(allowed?'<button id="ecs-history" type="button" class="ecs-secondary">Copias anteriores</button>':'<button id="ecs-overview" type="button" class="ecs-secondary">Estado de mis aplicaciones</button>')+'<button id="ecs-security" type="button" class="ecs-secondary">Seguridad</button><button id="ecs-change-password" type="button" class="ecs-secondary">Cambiar contraseña</button><button id="ecs-signout" type="button" class="ecs-secondary">Cerrar sesión</button></div><div id="ecs-password-content"></div><div id="ecs-security-content"></div><div id="ecs-history-content"></div><div id="ecs-overview-content"></div>';
     const conflicted=conflictRemote ? '<div class="ecs-warning"><strong>Dos versiones distintas</strong><p>Hay datos locales y en la nube. No reemplazaremos ninguno sin tu elección. Al recuperar la nube se descargará una copia de seguridad local antes del cambio.</p><div class="ecs-actions"><button id="ecs-use-cloud" type="button">Usar datos de la nube</button><button id="ecs-use-local" type="button" class="ecs-secondary">Subir mis datos locales</button></div></div>' : '';
+    if(appId==='pulso'&&session&&!pulsoAccountMatches()){
+      area.innerHTML='<h3>Entra con tu cuenta de PULSO</h3><p>Este dispositivo conserva datos de otra cuenta. No se borrarán ni mezclarán. Cierra sesión y entra con la cuenta original.</p><button type="button" id="ecs-owner-signout">Cerrar sesión</button>';
+      area.querySelector('#ecs-owner-signout').onclick=signOut;return;
+    }
     area.innerHTML= !configuredOK?conf:!session?login:account+conflicted;
+    if(appId==='pulso'&&!session){area.querySelector('#ecs-register')?.remove();area.querySelector('#ecs-reconfigure')?.remove();const p=area.querySelector('.ecs-muted');if(p)p.textContent='Inicia sesión con tu cuenta de PULSO. Se recordará durante 30 días en este dispositivo; tus registros locales no se borran al vencer.';}
     const form=area.querySelector('#ecs-config-form');
     if(form){form.elements.url.value=config.url||'';form.elements.key.value=config.key||'';form.onsubmit=e=>{e.preventDefault();const next={url:form.elements.url.value.trim().replace(/\/+$/,''),key:form.elements.key.value.trim()};if(!validConfig(next)){setStatus('La URL y la clave pública no tienen el formato esperado.');return;}config=next;storeJson(CONFIG_KEY,config);signOut();setStatus('Conexión guardada; inicia sesión.');renderDialog();};}
     const loginForm=area.querySelector('#ecs-login-form');
     if(loginForm){
-      loginForm.onsubmit=async e=>{e.preventDefault();setStatus('Iniciando sesión…');try{await signIn(loginForm.elements.email.value.trim(),loginForm.elements.password.value);renderDialog();}catch(err){setStatus('No se pudo entrar: '+err.message);}};
-      area.querySelector('#ecs-register').onclick=async()=>{setStatus('Creando cuenta…');try{const data=await signUp(loginForm.elements.email.value.trim(),loginForm.elements.password.value);setStatus(data.access_token?'Cuenta creada.':'Cuenta creada. Revisa el correo para verificarla y luego entra.');renderDialog();}catch(err){setStatus('No se pudo crear la cuenta: '+err.message);}};
-      area.querySelector('#ecs-reconfigure').onclick=()=>{config={url:'',key:''};nativeRemove.call(localStorage,CONFIG_KEY);signOut();renderDialog();};
+      loginForm.onsubmit=async e=>{e.preventDefault();const submit=loginForm.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;setStatus('Iniciando sesión…');try{await signIn(loginForm.elements.email.value.trim(),loginForm.elements.password.value);renderDialog();}catch(err){setStatus('No se pudo entrar: '+err.message);}finally{submit.disabled=false;}};
+      if(area.querySelector('#ecs-register'))area.querySelector('#ecs-register').onclick=async()=>{setStatus('Creando cuenta…');try{const data=await signUp(loginForm.elements.email.value.trim(),loginForm.elements.password.value);setStatus(data.access_token?'Cuenta creada.':'Cuenta creada. Revisa el correo para verificarla y luego entra.');renderDialog();}catch(err){setStatus('No se pudo crear la cuenta: '+err.message);}};
+      if(area.querySelector('#ecs-reconfigure'))area.querySelector('#ecs-reconfigure').onclick=()=>{config={url:'',key:''};nativeRemove.call(localStorage,CONFIG_KEY);signOut();renderDialog();};
     }
     if(session){
       area.querySelector('#ecs-change-password')?.addEventListener('click',()=>{
@@ -370,6 +426,7 @@
     if(!dialog){
       const style=document.createElement('style');
       style.textContent='.ecs-open{position:fixed;right:16px;bottom:18px;z-index:99998;background:#172636;color:white;border:1px solid #557d9d;border-radius:100px;padding:10px 15px;cursor:pointer;font:600 13px system-ui;box-shadow:0 5px 20px #0006}.ecs-backdrop{position:fixed;inset:0;z-index:99999;background:#0009;display:grid;place-items:center;padding:16px}.ecs-backdrop[hidden]{display:none}.ecs-panel{width:min(480px,100%);max-height:90vh;overflow:auto;background:#111c29;color:#fafafa;border:1px solid #526171;border-radius:18px;padding:24px;font:14px/1.5 system-ui;box-shadow:0 20px 70px #0008}.ecs-panel h2{margin:0 0 4px;font-size:22px}.ecs-panel h3{font-size:17px;margin:10px 0}.ecs-panel label{display:grid;gap:6px;margin:11px 0}.ecs-panel input{font:inherit;box-sizing:border-box;width:100%;border:1px solid #708195;border-radius:8px;background:#26354a;color:#fff;padding:10px}.ecs-panel button{font:inherit;background:#2a7ec6;color:#fff;border:0;border-radius:8px;padding:10px 13px;cursor:pointer}.ecs-panel button.ecs-secondary{background:#34465a}.ecs-panel button[disabled]{opacity:.5;cursor:default}.ecs-muted{color:#c1cbd8;font-size:12px}.ecs-actions{display:flex;gap:10px;flex-wrap:wrap;margin:13px 0}.ecs-warning{border:1px solid #a97532;border-radius:9px;padding:12px;margin-top:14px;background:#362616}.ecs-archive{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:8px 0;padding:8px 0;border-top:1px solid #46576b}.ecs-archive span{flex:1;min-width:120px;font-size:12px}.ecs-close{float:right}.ecs-panel #ecosistema-cloud-status{margin-top:16px;color:#b3dfb8;font-size:12px;min-height:16px}';
+      if(appId==='pulso')style.textContent+='.ecs-pulso-locked .ecs-backdrop{background:#080f1d;z-index:2147483647}.ecs-pulso-locked #shell{visibility:hidden;pointer-events:none}.ecs-pulso-locked .ecs-open{display:none}.ecs-pulso-locked{overflow:hidden!important}.ecs-panel .ecs-close[hidden]{display:none!important}';
       document.head.appendChild(style);
       dialog=document.createElement('div');dialog.className='ecs-backdrop';dialog.hidden=true;
       dialog.innerHTML='<div class="ecs-panel" role="dialog" aria-modal="true" aria-label="Cuenta privada del ecosistema"><button type="button" class="ecs-close ecs-secondary" aria-label="Cerrar">✕</button><h2>Mi Ecosistema · Nube privada</h2><div id="ecosistema-cloud-body"></div><div id="ecosistema-cloud-status" role="status"></div></div>';
@@ -385,9 +442,14 @@
     button.textContent='☁ Mi cuenta';button.title='Almacenamiento y sincronización privados';button.addEventListener('click',openDialog);document.body.appendChild(button);
     if(allowed && session && validConfig(config))sync();
     if(appId==='pulso'){
-      document.addEventListener('visibilitychange',syncPulsoWhenVisible);
+      refreshPulsoGate();
+      function checkPulsoAccess(){if(expirePulsoSession())refreshPulsoGate();else if(pulsoLocked()!==document.body.classList.contains('ecs-pulso-locked'))refreshPulsoGate();}
+      document.addEventListener('visibilitychange',()=>{checkPulsoAccess();syncPulsoWhenVisible();});
+      window.addEventListener('focus',checkPulsoAccess);
+      window.addEventListener('storage',e=>{if(e.key===SESSION_KEY){session=readJson(SESSION_KEY);conflictRemote=null;expirePulsoSession();refreshPulsoGate();if(!pulsoLocked())sync();}});
+      setInterval(checkPulsoAccess,10000);
       setInterval(syncPulsoWhenVisible,20000);
     }
   });
-  window.EcosistemaCloud={open:openDialog,sync,appId,connected:()=>!!session,configured:()=>validConfig(config)};
+  window.EcosistemaCloud={open:openDialog,sync,appId,connected:()=>appId==='pulso'?!pulsoLocked():!!session,configured:()=>validConfig(config),accessAllowed:()=>!pulsoLocked()};
 })();
