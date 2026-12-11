@@ -1,10 +1,10 @@
 package com.pulso.personal;
 import android.app.*;
 import android.content.*;
-import android.graphics.Color;
+import android.content.res.ColorStateList;
+import android.graphics.Point;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -16,12 +16,12 @@ public class ClockService extends Service{
  static boolean running=false;
  WindowManager wm;WindowManager.LayoutParams lp;LinearLayout panel;
  Handler handler=new Handler(Looper.getMainLooper());
- TextView timerValue,watchValue,timerTitle,watchTitle,status;
+ TextView timerValue,watchValue,timerTitle,watchTitle,timerMode,watchMode,status;
  LinearLayout timerRow,watchRow,details;
  Button pauseTimer,pauseWatch;
  String structure="";boolean expanded=false;
  @Override public IBinder onBind(Intent i){return null;}
- int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+ int dp(int n){return PulsoSkin.dp(this,n);}
  @Override public void onCreate(){super.onCreate();
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel("pulso_clocks","Relojes PULSO",NotificationManager.IMPORTANCE_LOW));
@@ -32,24 +32,104 @@ public class ClockService extends Service{
   startForeground(44,n);running=true;
   if(!Settings.canDrawOverlays(this)){stopSelf();return;}
   wm=getSystemService(WindowManager.class);
-  lp=new WindowManager.LayoutParams(dp(280),WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
-  lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=dp(12);lp.y=dp(95);
-  panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(5),dp(4),dp(5),dp(4));panel.setBackground(bg(0xff101d32,0xff5079ab));
-  LinearLayout head=new LinearLayout(this);TextView grip=label("⠿ PULSO",11);head.addView(grip,new LinearLayout.LayoutParams(0,dp(26),1));grip.setGravity(Gravity.CENTER_VERTICAL);
-  grip.setOnTouchListener(new View.OnTouchListener(){int x,y;float rx,ry;public boolean onTouch(View v,MotionEvent e){switch(e.getAction()){case MotionEvent.ACTION_DOWN:x=lp.x;y=lp.y;rx=e.getRawX();ry=e.getRawY();return true;case MotionEvent.ACTION_MOVE:lp.x=x+Math.round(e.getRawX()-rx);lp.y=y+Math.round(e.getRawY()-ry);wm.updateViewLayout(panel,lp);return true;}return true;}});
-  head.addView(btn("↗",()->open("open-task","timer")));head.addView(btn("×",()->stopSelf()));panel.addView(head);
-  timerRow=clockRow(false);watchRow=clockRow(true);panel.addView(timerRow);panel.addView(watchRow);
-  status=label("",10);panel.addView(status);details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);panel.addView(details);
+  Point screen=new Point();wm.getDefaultDisplay().getSize(screen);
+  int width=Math.min(dp(318),Math.max(1,screen.x-dp(16)));
+  lp=new WindowManager.LayoutParams(width,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+  lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=dp(8);lp.y=dp(84);
+  panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
+  panel.setPadding(dp(8),dp(5),dp(8),dp(8));
+  panel.setBackground(PulsoSkin.card(this,PulsoSkin.PANEL,PulsoSkin.BG,PulsoSkin.BLUE_STROKE,20));
+  panel.setElevation(dp(12));
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+  TextView grip=PulsoSkin.label(this,"⠿  PULSO",13,PulsoSkin.TEXT);
+  grip.setGravity(Gravity.CENTER_VERTICAL);grip.setPadding(dp(7),0,0,0);
+  grip.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));grip.setLetterSpacing(.1f);
+  grip.setMinHeight(dp(48));grip.setContentDescription("PULSO · arrastra para mover los relojes");
+  head.addView(grip,new LinearLayout.LayoutParams(0,-2,1));
+  grip.setOnTouchListener(new View.OnTouchListener(){
+   int x,y;float rx,ry;
+   @Override public boolean onTouch(View v,MotionEvent e){
+    switch(e.getActionMasked()){
+     case MotionEvent.ACTION_DOWN:x=lp.x;y=lp.y;rx=e.getRawX();ry=e.getRawY();return true;
+     case MotionEvent.ACTION_MOVE:
+      moveTo(x+Math.round(e.getRawX()-rx),y+Math.round(e.getRawY()-ry));return true;
+     case MotionEvent.ACTION_UP:v.performClick();return true;
+     case MotionEvent.ACTION_CANCEL:return true;
+     default:return false;
+    }
+   }
+  });
+  topAction(head,control("↗","Abrir PULSO",PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE,()->open("open-task","timer")));
+  topAction(head,control("×","Cerrar los relojes flotantes",PulsoSkin.RED,PulsoSkin.RED_SURFACE,PulsoSkin.RED_STROKE,()->stopSelf()));
+  panel.addView(head);
+  timerRow=clockRow(false);watchRow=clockRow(true);
+  panel.addView(timerRow,spaced());panel.addView(watchRow,spaced());
+  status=label("",11);status.setPadding(dp(7),dp(7),dp(7),0);panel.addView(status);
+  details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);
+  details.setPadding(dp(8),dp(8),dp(8),dp(5));
+  details.setBackground(PulsoSkin.card(this,PulsoSkin.PANEL2,PulsoSkin.PANEL3,PulsoSkin.STROKE,14));
+  details.setVisibility(View.GONE);panel.addView(details,spaced());
+  panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+   if(r-l!=or-ol||b-t!=ob-ot)moveTo(lp.x,lp.y);
+  });
   try{wm.addView(panel,lp);}catch(Exception e){stopSelf();return;}handler.post(tick);
  }
- GradientDrawable bg(int fill,int border){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(10));d.setStroke(dp(1),border);return d;}
- TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextColor(Color.WHITE);v.setTextSize(size);return v;}
- Button btn(String t,Runnable action){Button b=new Button(this);b.setAllCaps(false);b.setText(t);b.setTextSize(11);b.setMinHeight(0);b.setMinimumHeight(0);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),0,dp(5),0);b.setLayoutParams(new LinearLayout.LayoutParams(dp(t.length()>3?43:34),dp(31)));b.setOnClickListener(v->action.run());return b;}
- LinearLayout clockRow(boolean watch){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4),dp(3),dp(3),dp(3));row.setBackground(bg(watch?0xff122d35:0xff142842,watch?0xff588f88:0xff5b8fe3));
-  LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);TextView value=label("00:00:00",18);value.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);TextView title=label(watch?"Cronómetro general":"Actividad",10);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);left.addView(value);left.addView(title);row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
-  String kind=watch?"stopwatch":"timer";if(!watch){row.addView(btn("◎",()->{expanded=!expanded;structure="";paint();}));row.addView(btn("+5",()->command("extend-timer",kind,5)));}
-  Button pause=btn("Ⅱ",()->{JSONObject s=clock(kind);if(s!=null)command(s.optBoolean("running")?"pause-session":"resume-session",kind,0);});row.addView(pause);Button release=btn("↪",()->command("release-session",kind,0));release.setContentDescription("Guardar tiempo y liberar reloj");release.setTooltipText("Guardar y liberar");row.addView(release);row.addView(btn("✓",()->open("finish-session",kind)));
-  if(watch){watchValue=value;watchTitle=title;pauseWatch=pause;}else{timerValue=value;timerTitle=title;pauseTimer=pause;}return row;
+ void moveTo(int x,int y){
+  Point display=new Point();wm.getDefaultDisplay().getSize(display);
+  x=Math.max(0,Math.min(x,display.x-lp.width));
+  y=Math.max(0,Math.min(y,display.y-panel.getHeight()));
+  if(x==lp.x&&y==lp.y)return;
+  lp.x=x;lp.y=y;
+  if(panel.isAttachedToWindow())wm.updateViewLayout(panel,lp);
+ }
+ LinearLayout.LayoutParams spaced(){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);return p;}
+ TextView label(String text,int size){return PulsoSkin.label(this,text,size,PulsoSkin.MUTED);}
+ Button control(String icon,String description,int tint,int fill,int stroke,Runnable action){
+  Button b=PulsoSkin.button(this,icon,17,tint,fill,stroke);
+  b.setContentDescription(description);b.setTooltipText(description);b.setOnClickListener(v->action.run());return b;
+ }
+ void topAction(LinearLayout row,Button b){
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(48));p.leftMargin=dp(5);row.addView(b,p);
+ }
+ void action(LinearLayout row,Button b){
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);
+  if(row.getChildCount()>0)p.leftMargin=dp(3);
+  row.addView(b,p);
+ }
+ LinearLayout clockRow(boolean watch){
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);
+  row.setPadding(dp(8),dp(8),dp(8),dp(7));
+  int accent=watch?PulsoSkin.GREEN:PulsoSkin.BLUE;
+  int surface=watch?PulsoSkin.GREEN_SURFACE:PulsoSkin.BLUE_SURFACE;
+  int stroke=watch?PulsoSkin.GREEN_STROKE:PulsoSkin.BLUE_STROKE;
+  row.setBackground(PulsoSkin.card(this,watch?0xff142f32:PulsoSkin.PANEL2,PulsoSkin.PANEL3,stroke,15));
+  TextView mode=PulsoSkin.label(this,watch?"CRONÓMETRO":"CUENTA REGRESIVA",10,accent);
+  mode.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));mode.setLetterSpacing(.12f);row.addView(mode);
+  TextView value=PulsoSkin.label(this,"00:00:00",27,PulsoSkin.TEXT);
+  value.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));value.setFontFeatureSettings("tnum");value.setSingleLine(true);row.addView(value);
+  TextView title=label(watch?"Cronómetro general":"Actividad",12);title.setMaxLines(1);
+  title.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(title);
+  LinearLayout actions=new LinearLayout(this);row.addView(actions,spaced());
+  String kind=watch?"stopwatch":"timer";
+  if(!watch){
+   action(actions,control("◎","Ver objetivo y pasos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->{expanded=!expanded;structure="";paint();}));
+   action(actions,control("+5","Añadir cinco minutos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("extend-timer",kind,5)));
+  }
+  Button pause=control("Ⅱ","Pausar reloj",accent,surface,stroke,()->{
+   JSONObject state=clock(kind);if(state!=null)command(state.optBoolean("running")?"pause-session":"resume-session",kind,0);
+  });
+  action(actions,pause);
+  action(actions,control("↪","Guardar tiempo y liberar reloj",PulsoSkin.TEXT,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("release-session",kind,0)));
+  action(actions,control("✓","Finalizar sesión en PULSO",PulsoSkin.GREEN,PulsoSkin.PANEL,PulsoSkin.STROKE,()->open("finish-session",kind)));
+  if(watch){watchValue=value;watchTitle=title;watchMode=mode;pauseWatch=pause;}
+  else{timerValue=value;timerTitle=title;timerMode=mode;pauseTimer=pause;}
+  return row;
+ }
+ void showMode(Button pause,TextView mode,boolean watch,boolean running){
+  pause.setText(running?"Ⅱ":"▶");
+  String text=running?"Pausar reloj":"Reanudar reloj";
+  pause.setContentDescription(text);pause.setTooltipText(text);
+  mode.setText((watch?"CRONÓMETRO":"CUENTA REGRESIVA")+(running?"":" · EN PAUSA"));
  }
  JSONObject clock(String k){JSONObject s=MainActivity.state;return s==null?null:s.optJSONObject(k);}
  boolean fresh(){return MainActivity.current.get()!=null&&MainActivity.stateAt>0&&SystemClock.elapsedRealtime()-MainActivity.stateAt<7000;}
@@ -61,13 +141,13 @@ public class ClockService extends Service{
  void paint(){
   if(panel==null)return;
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
-  if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));pauseTimer.setText(t.optBoolean("running")?"Ⅱ":"▶");}
-  if(w!=null){watchValue.setText(fmt(elapsed(w)));pauseWatch.setText(w.optBoolean("running")?"Ⅱ":"▶");}
+  if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
+  if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
   status.setText(!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
   JSONObject task=activeTask(t);String signature=(expanded?"1":"0")+(task==null?"":task.toString())+fresh();
-  if(!signature.equals(structure)){structure=signature;details.removeAllViews();if(expanded&&task!=null){TextView h=label("Objetivo o resultado buscado",11);details.addView(h);TextView objective=label(task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12);objective.setMaxLines(5);details.addView(objective);
-   ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(Color.WHITE);box.setTextSize(12);box.setChecked(step.optBoolean("done"));box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else v.setEnabled(false);});steps.addView(box);}
-   details.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(180),dp(42)*(arr==null?0:arr.length()))));Button edit=btn("Editar en PULSO",()->open("open-task","timer"));edit.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(34)));details.addView(edit);
+  if(!signature.equals(structure)){structure=signature;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"OBJETIVO O RESULTADO",10,PulsoSkin.BLUE);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12,PulsoSkin.TEXT);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
+   ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(PulsoSkin.TEXT);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(PulsoSkin.BLUE));box.setChecked(step.optBoolean("done"));box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else v.setEnabled(false);});steps.addView(box);}
+   if(arr!=null&&arr.length()>0)details.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(112),dp(48)*arr.length())));Button edit=PulsoSkin.button(this,"Editar en PULSO",12,PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE);edit.setOnClickListener(v->open("open-task","timer"));details.addView(edit,spaced());
   }}
  }
  Runnable tick=new Runnable(){public void run(){paint();handler.postDelayed(this,500);}};

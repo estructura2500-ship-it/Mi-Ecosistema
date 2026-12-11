@@ -188,6 +188,7 @@
   async function sync(){
     if(!allowed || !session || !validConfig(config) || busy || !navigator.onLine)return;
     busy=true;
+    let current=false;
     try {
       const lastOwner=localStorage.getItem(OWNER_PREFIX+appId);
       if(lastOwner && lastOwner!==session.user?.id) {
@@ -200,14 +201,17 @@
       const local=getSnapshot(), prior=readJson(metaKey());
       if(!remote){
         if(local)await remotePut(local,0);else setStatus('Sesión activa. Aún no hay registros para subir.');
+        current=true;
       } else if(!local){
-        if(!pulsoEditing())applyRemote(remote);
+        if(!pulsoEditing()){applyRemote(remote);current=true;}
       } else if(digest(local)===digest(remote.payload)){
         saveMeta(remote.revision,remote.payload); setStatus('Datos al día.');
+        conflictRemote=null;current=true;
       } else if(prior && prior.digest===digest(local) && remote.revision>prior.revision){
-        if(!pulsoEditing())applyRemote(remote);
+        if(!pulsoEditing()){applyRemote(remote);current=true;}
       } else if(prior && prior.revision===remote.revision && prior.digest!==digest(local)){
         await remotePut(local,remote.revision);
+        conflictRemote=null;current=true;
       } else {
         showConflict(remote);
       }
@@ -215,6 +219,7 @@
     finally {
       busy=false;
       renderDialog();
+      if(appId==='pulso'&&current)document.dispatchEvent(new Event('pulso-cloud-current'));
       if(pendingSync) {pendingSync=false;queueSync();}
     }
   }
