@@ -6,8 +6,8 @@ import android.os.*;
 import android.provider.Settings;
 import android.webkit.*;
 import android.widget.*;
-import android.graphics.Color;
 import android.view.Gravity;
+import android.view.View;
 import org.json.*;
 import java.lang.ref.WeakReference;
 
@@ -28,17 +28,26 @@ public class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle b){
   super.onCreate(b); current=new WeakReference<>(this);
-  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(Color.rgb(8,15,29));
-  // Use the same navigation, agenda and clock screens as PULSO web. The
-  // slim toolbar contains only options that require Android itself.
-  LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.END);
-  Button floating=button("Relojes flotantes"), update=button("Actualizar app");
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(PulsoSkin.BG);
+  getWindow().setStatusBarColor(PulsoSkin.BG);
+  getWindow().setNavigationBarColor(PulsoSkin.BG);
+  getWindow().getDecorView().setSystemUiVisibility(0);
+  // Agenda and navigation are shared with the web; this row is only for Android controls.
+  LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
+  bar.setPadding(PulsoSkin.dp(this,12),PulsoSkin.dp(this,5),PulsoSkin.dp(this,12),PulsoSkin.dp(this,5));
+  bar.setBackgroundColor(PulsoSkin.BG);
+  Button floating=PulsoSkin.button(this,"Relojes flotantes",12,PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE);
+  Button update=PulsoSkin.button(this,"Actualizar app",12,PulsoSkin.MUTED,PulsoSkin.PANEL,PulsoSkin.STROKE);
   floating.setContentDescription("Activar o cerrar los relojes flotantes de Android");
   update.setContentDescription("Buscar actualizaciones de PULSO");
-  bar.addView(floating,new LinearLayout.LayoutParams(-2,-2));
-  bar.addView(update,new LinearLayout.LayoutParams(-2,-2));
+  LinearLayout.LayoutParams primary=new LinearLayout.LayoutParams(0,-2,1);
+  primary.rightMargin=PulsoSkin.dp(this,8);
+  bar.addView(floating,primary);
+  bar.addView(update,new LinearLayout.LayoutParams(0,-2,1));
   layout.addView(bar);
-  web=new WebView(this);web.setBackgroundColor(Color.rgb(8,15,29));layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
+  View divider=new View(this);divider.setBackgroundColor(PulsoSkin.STROKE);
+  layout.addView(divider,new LinearLayout.LayoutParams(-1,PulsoSkin.dp(this,1)));
+  web=new WebView(this);web.setBackgroundColor(PulsoSkin.BG);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
   WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebChromeClient(new WebChromeClient());
   web.setWebViewClient(new WebViewClient(){
@@ -50,7 +59,6 @@ public class MainActivity extends Activity {
   updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));
   web.loadUrl(URL+"?view=plan");handler.post(poll);handler.postDelayed(()->updates.check(false),2500);
  }
- Button button(String title){Button b=new Button(this);b.setText(title);b.setTextSize(12);b.setAllCaps(false);return b;}
  void navigate(String view){if(!ready)return;web.evaluateJavascript("(function(){const b=document.querySelector('[data-page="+JSONObject.quote(view)+"]');if(b)b.click();else location.href="+JSONObject.quote(URL+"?view="+view)+";})()",null);}
  void installListener(){if(!ready||!trusted(web.getUrl()))return;
   web.evaluateJavascript("(function(){if(!window.__pulsoNativeListening){window.__pulsoNativeListening=true;window.addEventListener('message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.source==='PULSO_APP_TIMER_V2')window.__pulsoNativeState=e.data.state;});}window.postMessage({source:'PULSO_FLOAT_EXTENSION_V2',action:'request-state'},location.origin);})()",null);
