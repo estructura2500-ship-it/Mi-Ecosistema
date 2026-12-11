@@ -52,6 +52,7 @@ final class UpdateManager {
   Release(JSONObject j)throws Exception{code=j.getLong("versionCode");size=j.getLong("size");name=j.getString("versionName");notes=j.optString("notes","Mejoras de PULSO");hash=j.getString("sha256").toLowerCase(Locale.ROOT);if(code<=0||size<=0||size>MAX_APK||!hash.matches("[a-f0-9]{64}")||name.length()>80||notes.length()>2000)throw new IOException("Información de actualización inválida");}
  }
  void check(boolean manual){
+  if(activity.getPackageName().endsWith(".preview")){if(manual)message("PULSO Vista previa","Esta instalación es independiente de PULSO. La vista previa no usa su canal de actualizaciones.");return;}
   if(!busy.compareAndSet(false,true)){if(manual)Toast.makeText(activity,"Ya se está consultando o descargando",Toast.LENGTH_SHORT).show();return;}
   new Thread(()->{try{
    Release r=new Release(new JSONObject(new String(readSmall(BASE+"pulso-update.json"),StandardCharsets.UTF_8)));PackageInfo p=installed();

@@ -1,8 +1,8 @@
-name: PULSO Android APK
+name: PULSO Android vista previa
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [dot/pulso-preview-20261211]
     paths:
       - 'android-pulso/**'
       - '.github/workflows/pulso-android.yml'
@@ -36,10 +36,23 @@ jobs:
           test -x "$SDK_ROOT/build-tools/35.0.0/aapt2"
       - name: Compile debug APK
         working-directory: android-pulso
+        env:
+          PULSO_PREVIEW: "1"
         run: gradle assembleDebug --no-daemon
+      - name: Verify independent installation package
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME/build-tools/35.0.0"
+          APK=$(find android-pulso/build/outputs/apk/debug -name "*.apk" -print -quit)
+          "$SDK/apksigner" verify --print-certs "$APK"
+          "$SDK/aapt2" dump badging "$APK" > /tmp/pulso-preview-badging.txt
+          grep "package: name='com.pulso.personal.preview'" /tmp/pulso-preview-badging.txt
+          grep "application-label:'PULSO Vista previa'" /tmp/pulso-preview-badging.txt
+          cp "$APK" PULSO-Vista-Previa.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PULSO-Android-prueba
-          path: android-pulso/build/outputs/apk/debug/*.apk
+          name: PULSO-Android-vista-previa
+          path: PULSO-Vista-Previa.apk
           if-no-files-found: error

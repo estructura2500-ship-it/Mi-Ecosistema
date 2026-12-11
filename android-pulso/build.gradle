@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' version '8.7.3' }
+def pulsoPreview = System.getenv('PULSO_PREVIEW') == '1'
 android {
  namespace 'com.pulso.personal'
  compileSdk 35
@@ -13,7 +14,9 @@ android {
    }
   }
  }
+ defaultConfig { manifestPlaceholders = [pulsoLabel: pulsoPreview ? 'PULSO Vista previa' : 'PULSO'] }
  buildTypes {
+  debug { if (pulsoPreview) applicationIdSuffix '.preview' }
   release { if (System.getenv('PULSO_KEYSTORE')) signingConfig signingConfigs.release }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
