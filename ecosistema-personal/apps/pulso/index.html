@@ -1014,6 +1014,7 @@ let pulsoFloatingWindow=null;
 function paintPulsoFloatingWindow(){
  const w=pulsoFloatingWindow;
  if(!w||w.closed)return;
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true){w.close();pulsoFloatingWindow=null;return;}
  const title=w.document.getElementById('pip-task'),time=w.document.getElementById('pip-remaining'),elapsed=w.document.getElementById('pip-elapsed'),status=w.document.getElementById('pip-status'),toggle=w.document.getElementById('pip-toggle'),finish=w.document.getElementById('pip-finish');
  if(!title||!time)return;
  const t=db.timer;
@@ -1040,8 +1041,8 @@ async function openPulsoFloatingWindow(){
   w.document.body.innerHTML='<style>*{box-sizing:border-box}body{margin:0;background:#101a2b;color:#f4f7ff;font:12px system-ui;padding:12px}#pip-main{display:flex;align-items:center;gap:11px}#pip-left{flex:1;min-width:0}#pip-task{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750;font-size:13px}#pip-status{color:#a6b7d1;font-size:10px;margin-top:6px}#pip-right{text-align:right;min-width:82px}#pip-remaining{font:800 23px ui-monospace,monospace}#pip-elapsed{color:#a6b7d1;font:11px ui-monospace,monospace;margin-top:3px}.actions{display:flex;gap:8px;margin-top:10px}button{flex:1;border:1px solid #5473a0;background:#263e63;border-radius:7px;padding:7px 10px;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}#pip-finish{background:#692d3d;border-color:#a75368}</style>'+
    '<div id="pip-main"><div id="pip-left"><div id="pip-task">PULSO</div><div id="pip-status">Temporizador flotante</div></div><div id="pip-right"><div id="pip-remaining">—:—</div><div id="pip-elapsed">⏱ 00:00</div></div></div>'+
    '<div class="actions"><button id="pip-toggle">Pausar</button><button id="pip-finish">Guardar sesión</button></div>';
-  w.document.getElementById('pip-toggle').addEventListener('click',()=>{if(db.timer){if(db.timer.running)timerPause();else timerResume();paintPulsoFloatingWindow()}});
-  w.document.getElementById('pip-finish').addEventListener('click',()=>{if(db.timer){timerEnd();try{window.focus()}catch(e){};paintPulsoFloatingWindow()}});
+  w.document.getElementById('pip-toggle').addEventListener('click',()=>{if(db.timer){const r=executePulsoClockCommand({kind:'timer',action:db.timer.running?'pause-session':'resume-session'});paintPulsoFloatingWindow();if(!r.ok)w.document.getElementById('pip-status').textContent=r.error;}});
+  w.document.getElementById('pip-finish').addEventListener('click',()=>{if(db.timer){const r=executePulsoClockCommand({kind:'timer',action:'release-session'});paintPulsoFloatingWindow();if(!r.ok)w.document.getElementById('pip-status').textContent=r.error;}});
   w.addEventListener('pagehide',()=>{pulsoFloatingWindow=null});
   paintPulsoFloatingWindow();
  }catch(e){toast('No se pudo abrir la ventana flotante. Comprueba que el navegador permita Picture-in-Picture.');}
@@ -1325,10 +1326,47 @@ document.addEventListener('change',ev=>{
  }
 });
 // El cronómetro general no inicia al activar una tarea: es un reloj independiente.
+
+/* A single acknowledged clock command path for the Android overlay and browser extension. */
+const pulsoClockReplies=new Map();
+function executePulsoClockCommand(c){
+ const id=String(c?.requestId||'').slice(0,100),action=c?.action,kind=c?.kind==='stopwatch'?'stopwatch':'timer';
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true)return {requestId:id,ok:false,error:'Inicia sesión en PULSO.'};
+ if(id&&pulsoClockReplies.has(id))return pulsoClockReplies.get(id);
+ let ok=false,error='';
+ try{
+  const t=db[kind],old=t?{...t}:null;
+  if(!t){error='No hay un reloj activo.';}
+  else if(action==='pause-session'||action==='resume-session'){
+   const running=action==='resume-session';
+   if(t.running!==running){if(running){t.startedAt=Date.now();t.running=true;}else{t.elapsed=kind==='timer'?timerElapsed():generalStopwatchElapsed();t.running=false;}save();if(!storageOK)Object.assign(t,old);else updateTimerDock();}
+   ok=storageOK;
+  }else if(action==='extend-timer'&&kind==='timer'){
+   ok=extendPulsoTimer(c.minutes)&&storageOK;if(!ok)Object.assign(t,old);
+  }else if(action==='finish-session'||action==='release-session'){
+   // The floating save button saves real time and releases the clock without
+   // depending on a hidden form in a background browser tab.
+   ok=releasePulsoSession(kind);
+   if(!ok)error='Cierra el diálogo de PULSO y vuelve a guardar.';
+  }else if(action==='restart-session'||action==='discard-session'){
+   if(document.hidden){error='Abre PULSO para confirmar esta acción.';}
+   else if(confirm(action==='restart-session'?'¿Reiniciar este reloj desde cero?':'¿Descartar este tiempo sin guardarlo?')){
+    if(action==='restart-session'){t.elapsed=0;t.startedAt=Date.now();t.running=true;if(kind==='timer')t.goalAlerted=false;}
+    else db[kind]=null;
+    save();ok=storageOK;if(!ok){db[kind]=t;Object.assign(t,old);}render();
+   }else error='Acción cancelada.';
+  }else error='Comando de reloj no reconocido.';
+ }catch(e){error='No se pudo aplicar el comando. Comprueba el reloj en PULSO.';}
+ const result={requestId:id,ok,error:ok?'':error||'No se pudo guardar el cambio.'};
+ if(id){pulsoClockReplies.set(id,result);if(pulsoClockReplies.size>100)pulsoClockReplies.delete(pulsoClockReplies.keys().next().value);}
+ publishPulsoStateV2(result);return result;
+}
+window.PulsoClockCommand=executePulsoClockCommand;
+
 window.addEventListener('message',ev=>{
  if(ev.source!==window||ev.origin!==location.origin||ev.data?.source!=='PULSO_FLOAT_EXTENSION_V2')return;
  const a=ev.data.action,k=ev.data.kind==='stopwatch'?'stopwatch':'timer';
- if(window.EcosistemaCloud?.accessAllowed?.()!==true){if(a==='request-state')window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin);return;}
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true){window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true,objectiveEdit:{requestId:String(ev.data.requestId||''),ok:false,error:'Inicia sesión en PULSO.'}}},location.origin);return;}
  if(a==='request-state'){publishPulsoStateV2();return}
  if(a==='update-task-objective'){updatePulsoTaskObjective(ev.data);return}
  if(a==='update-task-step'){updatePulsoTaskStep(ev.data);return}
@@ -1345,13 +1383,7 @@ window.addEventListener('message',ev=>{
  }
  if(a==='start-timer'){if(!db.timer||!db.timer.running){ui.date=nowDate();startTimer(ev.data.id||null);}return}
  if(a==='start-stopwatch'){if(!db.stopwatch||!db.stopwatch.running)startGeneralStopwatch();return}
- if(a==='pause-session'){k==='timer'?timerPause():pauseGeneralStopwatch();return}
- if(a==='resume-session'){k==='timer'?timerResume():resumeGeneralStopwatch();return}
- if(a==='finish-session'){k==='timer'?timerEnd():saveGeneralStopwatch();return}
- if(a==='release-session'){const ok=releasePulsoSession(k);publishPulsoStateV2({requestId:String(ev.data.requestId||''),ok,error:ok?'':'No se pudo liberar el reloj. Revisa PULSO.'});return}
- if(a==='restart-session'){resetPulsoSession(k);return}
- if(a==='discard-session'){discardPulsoSession(k);return}
- if(a==='extend-timer'&&k==='timer'){extendPulsoTimer(ev.data.minutes);return}
+ if(['pause-session','resume-session','finish-session','release-session','restart-session','discard-session','extend-timer'].includes(a)){executePulsoClockCommand(ev.data);return;}
  if(a==='set-timer-minutes'&&db.timer){setMiniDuration(ev.data.minutes);return}
  if(a==='assign-task'&&db.timer&&k==='timer'){
   const task=dayTasks(nowDate()).find(t=>t.id===ev.data.id);
