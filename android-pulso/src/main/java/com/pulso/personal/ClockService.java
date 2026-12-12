@@ -1,5 +1,7 @@
 package com.pulso.personal;
 import android.app.*;
+import android.media.*;
+import android.net.Uri;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.Point;
@@ -28,7 +30,8 @@ public class ClockService extends Service{
   Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent pending=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,ClockService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  Notification n=new Notification.Builder(this,"pulso_clocks").setSmallIcon(R.drawable.pulso_icon).setContentTitle("PULSO · Relojes flotantes").setContentText("Toca para abrir PULSO").setContentIntent(pending).setOngoing(true).addAction(new Notification.Action.Builder(null,"Cerrar relojes",stop).build()).build();
+  PendingIntent mute=PendingIntent.getService(this,3,new Intent(this,ClockService.class).setAction("mute"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+  Notification n=new Notification.Builder(this,"pulso_clocks").setSmallIcon(R.drawable.pulso_icon).setContentTitle("PULSO · Relojes flotantes").setContentText("Toca para abrir PULSO").setContentIntent(pending).setOngoing(true).addAction(new Notification.Action.Builder(null,"Detener alarma",mute).build()).addAction(new Notification.Action.Builder(null,"Cerrar relojes",stop).build()).build();
   startForeground(44,n);running=true;
   if(!Settings.canDrawOverlays(this)){stopSelf();return;}
   wm=getSystemService(WindowManager.class);
@@ -61,7 +64,13 @@ public class ClockService extends Service{
   });
   topAction(head,control("↗","Abrir PULSO",PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE,()->open("open-task","timer")));
   topAction(head,control("×","Cerrar los relojes flotantes",PulsoSkin.RED,PulsoSkin.RED_SURFACE,PulsoSkin.RED_STROKE,()->stopSelf()));
+  topAction(head,control("⚙","Tamaño y alarma",PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE,()->settings()));
   panel.addView(head);
+  prefs=getSharedPreferences("floating",MODE_PRIVATE);
+  silence=option("■  Detener alarma",()->quiet());
+  silence.setVisibility(View.GONE);panel.addView(silence,spaced());
+  options=new ScrollView(this);options.setVisibility(View.GONE);
+  panel.addView(options,new LinearLayout.LayoutParams(-1,dp(248)));
   timerRow=clockRow(false);watchRow=clockRow(true);
   panel.addView(timerRow,spaced());panel.addView(watchRow,spaced());
   status=label("",11);status.setPadding(dp(7),dp(7),dp(7),0);panel.addView(status);
@@ -72,7 +81,98 @@ public class ClockService extends Service{
   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
    if(r-l!=or-ol||b-t!=ob-ot)moveTo(lp.x,lp.y);
   });
+  resize(prefs.getInt("size",1));
   try{wm.addView(panel,lp);}catch(Exception e){stopSelf();return;}handler.post(tick);
+ }
+ SharedPreferences prefs;
+ Button silence;
+ ScrollView options;
+ MediaPlayer player;
+ boolean ringing;
+ Runnable timeout=()->quiet();
+ Button option(String title,Runnable callback){
+  Button b=PulsoSkin.button(this,title,13,PulsoSkin.TEXT,PulsoSkin.PANEL2,PulsoSkin.BLUE_STROKE);
+  b.setMinHeight(dp(44));b.setOnClickListener(v->callback.run());return b;
+ }
+ void resize(int size){
+  prefs.edit().putInt("size",size).apply();
+  Point screen=new Point();wm.getDefaultDisplay().getSize(screen);
+  lp.width=Math.min(screen.x-dp(12),dp(new int[]{232,280,342}[size]));
+  for(TextView value:new TextView[]{timerValue,watchValue})value.setTextSize(20+size*5);
+  for(TextView title:new TextView[]{timerTitle,watchTitle})title.setVisibility(size==0?View.GONE:View.VISIBLE);
+  for(LinearLayout row:new LinearLayout[]{timerRow,watchRow}){
+   LinearLayout buttons=(LinearLayout)row.getChildAt(3);
+   for(int i=0;i<buttons.getChildCount();i++){
+    Button b=(Button)buttons.getChildAt(i);b.setTextSize(13+size*2);b.setPadding(0,0,0,0);
+    b.getLayoutParams().height=dp(size==0?36:48);
+   }
+  }
+  if(panel.isAttachedToWindow())wm.updateViewLayout(panel,lp);
+ }
+ void settings(){
+  if(ringing){quiet();return;}
+  if(options.getVisibility()==View.VISIBLE){options.setVisibility(View.GONE);return;}
+  options.removeAllViews();
+  LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);options.addView(list);
+  options.setVisibility(View.VISIBLE);
+  LinearLayout sizes=new LinearLayout(this);list.addView(sizes);
+  for(int i=0;i<3;i++){
+   final int n=i;
+   action(sizes,option(new String[]{"Mini","Medio","Grande"}[i],()->{resize(n);options.setVisibility(View.GONE);}));
+  }
+  boolean brief=prefs.getBoolean("brief",false);
+  list.addView(option(brief?"Duración · 30 segundos":"Duración · Hasta detener",()->{
+   prefs.edit().putBoolean("brief",!brief).apply();options.setVisibility(View.GONE);settings();
+  }),spaced());
+  AudioManager audio=getSystemService(AudioManager.class);
+  list.addView(option("Volumen de alarma · "+audio.getStreamVolume(AudioManager.STREAM_ALARM)+"/"+audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),()->startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))),spaced());
+  list.addView(label("TONO DE ALARMA",11),spaced());
+  tone(list,"Predeterminado","");
+  RingtoneManager manager=new RingtoneManager(this);manager.setType(RingtoneManager.TYPE_ALARM|RingtoneManager.TYPE_RINGTONE);
+  try(android.database.Cursor cursor=manager.getCursor()){
+   while(cursor.moveToNext()){
+    Uri uri=manager.getRingtoneUri(cursor.getPosition());
+    if(uri!=null)tone(list,cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX),uri.toString());
+   }
+  }catch(Exception ignored){list.addView(label("Usa el tono predeterminado de Android",12));}
+ }
+ void tone(LinearLayout list,String title,String uri){
+  list.addView(option((prefs.getString("tone","").equals(uri)?"✓  ":"")+title,()->{
+   prefs.edit().putString("tone",uri).apply();options.setVisibility(View.GONE);
+   quiet();play(uri,0);handler.postDelayed(timeout,2200);
+  }),spaced());
+ }
+ void play(String uri,int attempt){
+  if(player!=null){player.release();player=null;}
+  if(attempt>2){Toast.makeText(this,"No se pudo reproducir la alarma",Toast.LENGTH_LONG).show();return;}
+  MediaPlayer p=new MediaPlayer();player=p;
+  try{
+   p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+   p.setLooping(true);p.setVolume(1f,1f);
+   p.setOnErrorListener((mp,a,b)->{if(player==mp)play("",attempt+1);return true;});
+   p.setOnPreparedListener(mp->{if(player==mp)mp.start();});
+   p.setDataSource(this,uri.isEmpty()?RingtoneManager.getDefaultUri(attempt==2?RingtoneManager.TYPE_RINGTONE:RingtoneManager.TYPE_ALARM):Uri.parse(uri));
+   p.prepareAsync();
+  }catch(Exception e){play("",attempt+1);}
+ }
+ void quiet(){
+  handler.removeCallbacks(timeout);
+  if(player!=null){player.release();player=null;}
+  ringing=false;if(silence!=null)silence.setVisibility(View.GONE);
+ }
+ void monitor(JSONObject t){
+  long goal=t==null?0:t.optLong("goalSeconds");
+  if(goal<=0||elapsed(t)<goal){
+   if(ringing)quiet();
+   if(prefs.contains("alerted"))prefs.edit().remove("alerted").apply();
+   return;
+  }
+  String key=t.optString("date")+"|"+t.optString("taskId")+"|"+goal;
+  if(!t.optBoolean("running")||key.equals(prefs.getString("alerted","")))return;
+  prefs.edit().putString("alerted",key).apply();
+  quiet();ringing=true;options.setVisibility(View.GONE);silence.setVisibility(View.VISIBLE);
+  play(prefs.getString("tone",""),0);
+  if(prefs.getBoolean("brief",false))handler.postDelayed(timeout,30000);
  }
  void moveTo(int x,int y){
   Point display=new Point();wm.getDefaultDisplay().getSize(display);
@@ -143,6 +243,7 @@ public class ClockService extends Service{
  void paint(){
   if(panel==null)return;
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
+  monitor(t);
   if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
   if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
   MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
@@ -154,6 +255,6 @@ public class ClockService extends Service{
   }}
  }
  Runnable tick=new Runnable(){public void run(){paint();handler.postDelayed(this,500);}};
- @Override public int onStartCommand(Intent i,int flags,int startId){if(i!=null&&"stop".equals(i.getAction()))stopSelf();return START_NOT_STICKY;}
- @Override public void onDestroy(){running=false;handler.removeCallbacksAndMessages(null);if(wm!=null&&panel!=null)try{wm.removeView(panel);}catch(Exception ignored){}super.onDestroy();}
+ @Override public int onStartCommand(Intent i,int flags,int startId){if(i!=null&&"mute".equals(i.getAction()))quiet();if(i!=null&&"stop".equals(i.getAction()))stopSelf();return START_NOT_STICKY;}
+ @Override public void onDestroy(){running=false;quiet();handler.removeCallbacksAndMessages(null);if(wm!=null&&panel!=null)try{wm.removeView(panel);}catch(Exception ignored){}super.onDestroy();}
 }
