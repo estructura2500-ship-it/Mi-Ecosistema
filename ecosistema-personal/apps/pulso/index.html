@@ -787,7 +787,7 @@ document.addEventListener('input',e=>{const sheet=e.target.closest('.task-inline
 document.addEventListener('change',e=>{
  const sheet=e.target.closest('.task-inline-sheet'),row=e.target.closest('.task-step-row');if(!sheet||!row||!e.target.matches('input[type=checkbox]'))return;
  const t=taskFromId(sheet.dataset.inlineTask),step=t?.steps?.find(x=>x.id===row.dataset.stepId);
- if(step){step.done=e.target.checked;save();}
+ if(step){step.done=e.target.checked;save();publishPulsoStateV2();}
  pulsoPaintStepProgress(sheet);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.task-inline-sheet .task-step-row input[type=text]')){e.preventDefault();e.target.closest('.task-inline-sheet').querySelector('[data-inline-add]').click();}});
@@ -818,11 +818,15 @@ function renderCompactPlan(){
 function renderPlan(){return renderCompactPlan()}
 function quickLog(id){let t=taskFromId(id);if(!t)return;let inp=document.querySelector('[data-min="'+id+'"]'),minutes=num(inp?.value);if(minutes<=0||minutes>1440){toast('Escribe una duración válida (minutos).');return}db.sessions.push({id:aid(),date:ui.date,taskId:t.id,area:t.area,objective:t.objective||'',title:t.title,seconds:Math.round(minutes*60),note:'',kind:'manual',createdAt:new Date().toISOString()});save();render();toast(dur(minutes*60)+' registrados en '+t.area)}
 function timerElapsed(){let t=db.timer;if(!t)return 0;return num(t.elapsed)+(t.running?Math.max(0,Math.floor((Date.now()-t.startedAt)/1000)):0)}
-function startTimer(taskId=null, goalMinutes=null){
+function startTimer(taskId=null, goalMinutes=null, sheet=null){
  if(ui.date!==nowDate()){toast('El temporizador funciona para hoy. Cambia al día actual.');return}
  if(db.timer){if(db.timer.running){toast('Pausa o guarda el temporizador actual antes de iniciar otro.');return}if(!releasePulsoSession('timer',true))return;}
  const task=taskId?taskFromId(taskId):null;
  if(taskId&&!task){toast('Vuelve a seleccionar la actividad de hoy.');return}
+ if(task&&sheet&&sheet.dataset.inlineTask===String(task.id)){
+  task.steps=pulsoReadStepRows(sheet);
+  task.objective=sheet.querySelector('[data-inline-objective]').value.trim();
+ }
  if(task&&goalMinutes!=null){task.estimate=Number(goalMinutes);task.estimateConfigured=true;}
  const inherited=task&&!task.estimateConfigured&&!num(task.estimate)&&['daily','calendar'].includes(task.recurrence)?previousRoutineMinutes(task.habitId,ui.date):0;
  const minutes=Math.min(1440,Math.max(1,Number(task?.estimate)||inherited||15));
@@ -1255,7 +1259,7 @@ const root=document.getElementById('shell');
 root.addEventListener('click',ev=>{let p=ev.target.closest('[data-page]');if(p){setPage(p.dataset.page);return}let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id=b.dataset.id;switch(a){case'prevDate':ui.date=datePlus(ui.date,-1);ui.month=ui.date.slice(0,7);render();break;case'nextDate':ui.date=datePlus(ui.date,1);ui.month=ui.date.slice(0,7);render();break;case'goToday':ui.date=nowDate();ui.month=ui.date.slice(0,7);render();break;case'newTask':taskModal();break;case'pulsoAccount':if(window.EcosistemaCloud){window.EcosistemaCloud.open();}else{toast('No se cargó el módulo de cuenta. Actualiza la página.');}break;case'pulsoImport':pulsoImportModal();break;case'newTaskBlock':taskModal(null,b.dataset.block);break;case'editTask':taskModal(id);break;case'focusTask':ui.page='plan';render();setTimeout(()=>{let target=document.querySelector('[data-task="'+id+'"]');target?.scrollIntoView({behavior:'smooth',block:'center'});target?.animate([{background:'#3b5d98'},{background:'#0e1a2d'}],{duration:1600})},35);break;case'openBlock':ui.page='plan';render();setTimeout(()=>document.querySelector('[data-block-card="'+b.dataset.block+'"]')?.scrollIntoView({behavior:'smooth',block:'center'}),30);break;case'moveTask':moveTask(id,num(b.dataset.dir));break;case'moveTaskNow':moveTaskNow(id);break;case'logQuick':quickLog(id);break;case'startTaskTimer':{
  const field=b.closest('.task-inline-sheet')?.querySelector('[data-inline-field="estimate"]');
  if(field&&!field.reportValidity())break;
- startTimer(id,field?Number(field.value):null);break;}case'toggleHabit':toggleHabit(id,b.dataset.date);break;case'newHabit':habitModal();break;case'editHabit':habitModal(id);break;case'newSession':sessionModal();break;case'newArea':areaModal();break;case'exportJSON':exportJSON();break;case'exportCSV':exportCSV();break;case'importJSON':document.getElementById('import-file')?.click();break;case'resetData':resetData();break;case'startTimer':startTimer();break;}});
+ startTimer(id,field?Number(field.value):null,b.closest('.task-inline-sheet'));break;}case'toggleHabit':toggleHabit(id,b.dataset.date);break;case'newHabit':habitModal();break;case'editHabit':habitModal(id);break;case'newSession':sessionModal();break;case'newArea':areaModal();break;case'exportJSON':exportJSON();break;case'exportCSV':exportCSV();break;case'importJSON':document.getElementById('import-file')?.click();break;case'resetData':resetData();break;case'startTimer':startTimer();break;}});
 root.addEventListener('change',ev=>{let t=ev.target;if(t.id==='main-date'){if(t.value){ui.date=t.value;ui.month=ui.date.slice(0,7);render()}return}if(t.id==='habit-month'){ui.month=t.value||ui.month;render();return}if(t.id==='time-scope'){ui.timeScope=t.value;render();return}if(t.matches('[data-action="toggleTask"]')){toggleTask(t.dataset.id);return}if(t.matches('[data-target]')){db.targets[t.dataset.target]=Math.min(168,Math.max(0,num(t.value)));save();render();toast('Meta semanal actualizada')}});
 document.getElementById('modal-wrap').addEventListener('click',ev=>{if(ev.target.id==='modal-wrap')closeModal();let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action;if(a==='closeModal')closeModal();if(a==='deleteTask')removeTask(b.dataset.id);if(a==='archiveHabit'){let h=db.habits.find(x=>x.id===b.dataset.id);if(h&&confirm('¿Archivar «'+h.name+'»? Dejará de aparecer en el seguimiento, pero se mantendrán sus datos.')){archivePulsoHabit(h);ensureDay(nowDate());save();closeModal();render();toast('Hábito archivado')}}});
 document.getElementById('modal-wrap').addEventListener('change',e=>{if(e.target.id==='session-task-select'){let t=taskFromId(e.target.value);if(t){let form=e.target.form;form.elements.area.value=t.area;form.elements.objective.value=t.objective||''}}});
