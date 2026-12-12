@@ -72,6 +72,9 @@ public class ClockService extends Service{
   options=new ScrollView(this);options.setVisibility(View.GONE);
   panel.addView(options,new LinearLayout.LayoutParams(-1,dp(248)));
   timerRow=clockRow(false);watchRow=clockRow(true);
+  timerValue.setOnClickListener(v->toggleSteps());
+  timerTitle.setOnClickListener(v->toggleSteps());
+  timerValue.setTooltipText("Objetivo y pasos");
   panel.addView(timerRow,spaced());panel.addView(watchRow,spaced());
   status=label("",11);status.setPadding(dp(7),dp(7),dp(7),0);panel.addView(status);
   details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);
@@ -89,7 +92,7 @@ public class ClockService extends Service{
   micro=label("",17);micro.setGravity(Gravity.CENTER);micro.setMinHeight(dp(38));
   micro.setTypeface(Typeface.MONOSPACE);micro.setMaxLines(2);
   micro.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
-  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else {int saved=prefs.getInt("size",1);layoutSize(saved==3?0:saved);}});
+  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else {int saved=prefs.getInt("size",1);layoutSize(saved==3?0:saved);expanded=activeTask(clock("timer"))!=null;structure="";paint();}});
   micro.setOnTouchListener(new View.OnTouchListener(){
    int x,y;float rx,ry;boolean dragged;
    public boolean onTouch(View v,MotionEvent e){
@@ -251,7 +254,7 @@ public class ClockService extends Service{
   LinearLayout actions=new LinearLayout(this);row.addView(actions,spaced());
   String kind=watch?"stopwatch":"timer";
   if(!watch){
-   action(actions,control("◎","Ver objetivo y pasos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->{expanded=!expanded;structure="";paint();}));
+   action(actions,control("◎","Ver objetivo y pasos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->toggleSteps()));
    action(actions,control("+1","Añadir un minuto",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("extend-timer",kind,1)));
   }
   Button pause=control("Ⅱ","Pausar reloj",accent,surface,stroke,()->{
@@ -285,6 +288,14 @@ public class ClockService extends Service{
  long elapsed(JSONObject t){long e=t.optLong("elapsed");if(t.optBoolean("running"))e+=Math.max(0,(System.currentTimeMillis()-t.optLong("startedAt"))/1000);return Math.max(0,e);}
  String fmt(long e){return String.format(Locale.US,"%02d:%02d:%02d",e/3600,e/60%60,e%60);}
  JSONObject activeTask(JSONObject t){if(t==null||MainActivity.state==null)return null;JSONArray tasks=MainActivity.state.optJSONArray("tasks");if(tasks!=null)for(int i=0;i<tasks.length();i++){JSONObject x=tasks.optJSONObject(i);if(x!=null&&x.optString("id").equals(t.optString("taskId"))&&x.optString("date").equals(t.optString("date")))return x;}return null;}
+ ScrollView stepScroll;
+ String stepsFor="";
+ void toggleSteps(){
+  if(activeTask(clock("timer"))==null){
+   Toast.makeText(this,"Inicia el timer desde una actividad para ver sus pasos",Toast.LENGTH_SHORT).show();return;
+  }
+  expanded=!expanded;structure="";paint();
+ }
  void paint(){
   if(panel==null)return;
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
@@ -301,9 +312,21 @@ public class ClockService extends Service{
   MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
   status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
   JSONObject task=activeTask(t);String signature=(expanded?"1":"0")+(task==null?"":task.toString())+fresh();
-  if(!signature.equals(structure)){structure=signature;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"OBJETIVO O RESULTADO",10,PulsoSkin.BLUE);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12,PulsoSkin.TEXT);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
-   ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(PulsoSkin.TEXT);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(PulsoSkin.BLUE));box.setChecked(step.optBoolean("done"));box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else v.setEnabled(false);});steps.addView(box);}
-   if(arr!=null&&arr.length()>0)details.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(112),dp(48)*arr.length())));Button edit=PulsoSkin.button(this,"Editar en PULSO",12,PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE);edit.setOnClickListener(v->open("open-task","timer"));details.addView(edit,spaced());
+  if(!signature.equals(structure)){structure=signature;
+   String taskKey=task==null?"":task.optString("date")+":"+task.optString("id");
+   int oldY=stepScroll!=null&&stepsFor.equals(taskKey)?stepScroll.getScrollY():0;
+   stepsFor=taskKey;stepScroll=null;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"OBJETIVO O RESULTADO",10,PulsoSkin.BLUE);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12,PulsoSkin.TEXT);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
+   ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");int total=arr==null?0:arr.length(),completed=0;
+   for(int i=0;i<total;i++)if(arr.optJSONObject(i)!=null&&arr.optJSONObject(i).optBoolean("done"))completed++;
+   details.addView(PulsoSkin.label(this,total==0?"Sin pasos":"PASOS   "+completed+" / "+total,12,PulsoSkin.GREEN),spaced());
+   if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(PulsoSkin.TEXT);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(PulsoSkin.BLUE));box.setChecked(step.optBoolean("done"));
+   if(box.isChecked()){box.setTextColor(PulsoSkin.GREEN);box.setPaintFlags(box.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);}
+   box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else {v.setEnabled(false);handler.postDelayed(()->{if(v.isAttachedToWindow()&&!v.isEnabled()){structure="";paint();Toast.makeText(this,"No se confirmó el paso. Revisa PULSO.",Toast.LENGTH_SHORT).show();}},3500);}});steps.addView(box);}
+   if(total>0){
+    stepScroll=scroll;scroll.setVerticalScrollBarEnabled(true);scroll.setScrollbarFadingEnabled(false);
+    details.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(160),dp(52)*total)));
+    scroll.post(()->scroll.scrollTo(0,oldY));
+   }Button edit=PulsoSkin.button(this,"Editar en PULSO",12,PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE);edit.setOnClickListener(v->open("open-task","timer"));details.addView(edit,spaced());
   }}
  }
  Runnable tick=new Runnable(){public void run(){paint();handler.postDelayed(this,500);}};
