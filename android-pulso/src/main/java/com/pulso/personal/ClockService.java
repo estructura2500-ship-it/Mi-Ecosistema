@@ -79,7 +79,7 @@ public class ClockService extends Service{
   status=label("",11);status.setPadding(dp(7),dp(7),dp(7),0);panel.addView(status);
   details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);
   details.setPadding(dp(8),dp(8),dp(8),dp(5));
-  details.setBackground(PulsoSkin.card(this,PulsoSkin.PANEL2,PulsoSkin.PANEL3,PulsoSkin.STROKE,14));
+  details.setBackground(PulsoSkin.card(this,0xffffffff,0xfffff3bf,0xffe8d48b,19));
   details.setVisibility(View.GONE);panel.addView(details,spaced());
   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
    if(r-l!=or-ol||b-t!=ob-ot)moveTo(lp.x,lp.y);
@@ -244,7 +244,7 @@ public class ClockService extends Service{
   int accent=watch?PulsoSkin.GREEN:PulsoSkin.BLUE;
   int surface=watch?PulsoSkin.GREEN_SURFACE:PulsoSkin.BLUE_SURFACE;
   int stroke=watch?PulsoSkin.GREEN_STROKE:PulsoSkin.BLUE_STROKE;
-  row.setBackground(PulsoSkin.card(this,watch?0xff142f32:PulsoSkin.PANEL2,PulsoSkin.PANEL3,stroke,15));
+  row.setBackground(PulsoSkin.card(this,watch?0xffc8f3e8:PulsoSkin.PANEL2,PulsoSkin.PANEL3,stroke,15));
   TextView mode=PulsoSkin.label(this,watch?"CRONÓMETRO":"CUENTA REGRESIVA",10,accent);
   mode.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));mode.setLetterSpacing(.12f);row.addView(mode);
   TextView value=PulsoSkin.label(this,"00:00:00",27,PulsoSkin.TEXT);
@@ -315,12 +315,12 @@ public class ClockService extends Service{
   if(!signature.equals(structure)){structure=signature;
    String taskKey=task==null?"":task.optString("date")+":"+task.optString("id");
    int oldY=stepScroll!=null&&stepsFor.equals(taskKey)?stepScroll.getScrollY():0;
-   stepsFor=taskKey;stepScroll=null;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"OBJETIVO O RESULTADO",10,PulsoSkin.BLUE);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),12,PulsoSkin.TEXT);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
+   stepsFor=taskKey;stepScroll=null;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"☀  OBJETIVO",11,0xff785509);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),13,0xff183957);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
    ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");int total=arr==null?0:arr.length(),completed=0;
    for(int i=0;i<total;i++)if(arr.optJSONObject(i)!=null&&arr.optJSONObject(i).optBoolean("done"))completed++;
-   details.addView(PulsoSkin.label(this,total==0?"Sin pasos":"PASOS   "+completed+" / "+total,12,PulsoSkin.GREEN),spaced());
-   if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(PulsoSkin.TEXT);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(PulsoSkin.BLUE));box.setChecked(step.optBoolean("done"));
-   if(box.isChecked()){box.setTextColor(PulsoSkin.GREEN);box.setPaintFlags(box.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);}
+   details.addView(PulsoSkin.label(this,total==0?"Sin pasos":"PASOS   "+completed+" / "+total,12,0xff116853),spaced());
+   if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(0xff183957);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(0xff1573a5));box.setChecked(step.optBoolean("done"));
+   if(box.isChecked()){box.setTextColor(0xff116853);box.setPaintFlags(box.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);}
    box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else {v.setEnabled(false);handler.postDelayed(()->{if(v.isAttachedToWindow()&&!v.isEnabled()){structure="";paint();Toast.makeText(this,"No se confirmó el paso. Revisa PULSO.",Toast.LENGTH_SHORT).show();}},3500);}});steps.addView(box);}
    if(total>0){
     stepScroll=scroll;scroll.setVerticalScrollBarEnabled(true);scroll.setScrollbarFadingEnabled(false);
