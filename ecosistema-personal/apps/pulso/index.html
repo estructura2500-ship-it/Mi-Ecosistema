@@ -318,6 +318,7 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .calendar-habit-card strong{display:block;font-size:13px;overflow-wrap:anywhere}.calendar-habit-card small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.calendar-habit-right{display:grid;justify-items:end;gap:6px;flex:0 0 auto}.calendar-habit-right .pill{white-space:normal;text-align:right}
 @media(max-width:680px){.calendar-habits-grid{grid-template-columns:1fr}.calendar-habit-card{padding:9px}}
 </style>
+<style>.task-habit-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.task-habit-actions button{flex:1;min-height:36px}.task-habit-actions button:disabled{opacity:.45;cursor:default}.task-habit-picker{margin-top:10px}.task-habit-picker .help{display:block;line-height:1.4;margin-top:5px}</style>
 </head>
 <body class="pulso-auth-loading">
 <div id="pulso-auth-loading" role="status"><strong>PULSO</strong><p>Comprobando tu sesión privada…</p><button type="button" onclick="location.reload()">Volver a cargar</button></div>
@@ -501,7 +502,7 @@ function reconcileCalendarToday(today,day){
 }
 function ensureDay(d){
  installCalendarDefaults();
- if(!db.days[d]){let tasks=MORNING.filter(m=>!HYGIENE_HABITS.some(h=>h[0]===m[2])||db.habits.some(h=>h.id===m[2]&&h.active!==false&&d>=h.createdAt&&h.days?.includes(parseDate(d).getDay()))).map((m,i)=>{const t=templateTask(m[0],m[1],m[2],'b1',i,d);if(HYGIENE_HABITS.some(h=>h[0]===m[2]))t.category='movement';return t;});tasks.push(templateTask('Desconexión digital y preparar el descanso','Salud','h_disconnect','b7',0,d));db.days[d]={tasks,hygieneCalendarV1:true};if(d===nowDate())calendarDirty=true;}
+ if(!db.days[d]){let tasks=MORNING.filter(m=>{const h=db.habits.find(h=>h.id===m[2]);return !h||((h.active!==false||!!(h.archivedAt&&d<h.archivedAt))&&(!h.createdAt||d>=h.createdAt)&&(!h.days||h.days.includes(parseDate(d).getDay())));}).map((m,i)=>{const t=templateTask(m[0],m[1],m[2],'b1',i,d);if(HYGIENE_HABITS.some(h=>h[0]===m[2]))t.category='movement';return t;});if(!db.habits.some(h=>h.id==='h_disconnect'&&h.active===false&&(!h.archivedAt||d>=h.archivedAt)))tasks.push(templateTask('Desconexión digital y preparar el descanso','Salud','h_disconnect','b7',0,d));db.days[d]={tasks,hygieneCalendarV1:true};if(d===nowDate())calendarDirty=true;}
  const day=db.days[d];if(!Array.isArray(day.tasks))day.tasks=[];
  if(d>=nowDate())installDailyHygiene(d,day);
  if(d===nowDate())reconcileCalendarToday(d,day);
@@ -627,7 +628,15 @@ h2('Cómo utilizar PULSO','Una secuencia práctica para que la organización no 
 '<div class="card" style="margin-top:16px"><h3 class="mini-panel-title">Tu seguridad y privacidad</h3><p class="tagline">Esta herramienta no envía información a servidores. Si borras los datos del navegador o lo abres desde otra dirección, podrías no ver tus registros anteriores: usa el respaldo JSON para restaurarlos. No se sincroniza automáticamente entre dispositivos.</p><button class="btn danger small" data-action="resetData">Restablecer todos los datos</button></div>'}
 function render(){ensureDay(ui.date);makeNav();updateLevel();document.getElementById('main-date').value=ui.date;let names={hoy:['Mi día','Tu tablero diario de hábitos, enfoque y progreso.'],plan:['Plan del día','Organiza y reordena sin perder tu estructura horaria.'],habitos:['Hábitos','Constancia medible, día por día.'],tiempo:['Tiempo y objetivos','Transforma minutos reales en decisiones.'],areas:['Metas semanales','Un mínimo de horas para cada prioridad.'],datos:['Configuración','Respaldos y funcionamiento de tu sistema.']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,datos:renderDatos}[ui.page]();updateTimerDock()}
 function modal(inner){let w=document.getElementById('modal-wrap');w.classList.add('visible');document.getElementById('modal').innerHTML=inner;document.body.style.overflow='hidden';setTimeout(()=>document.getElementById('modal').querySelector('input:not([type="hidden"]),textarea,select')?.focus(),35)}
-function closeModal(){document.getElementById('modal-wrap').classList.remove('visible');document.getElementById('modal').innerHTML='';document.body.style.overflow=''}
+function closeModal(){
+ const host=document.getElementById('modal');
+ if(taskHabitReturn){
+  const context=taskHabitReturn;taskHabitReturn=null;
+  if(context.draft){host.replaceChildren(context.draft);refreshTaskHabitPicker(context.picker,context.selected);return;}
+  refreshTaskHabitPicker(context.picker,context.selected);
+ }
+ document.getElementById('modal-wrap').classList.remove('visible');host.innerHTML='';document.body.style.overflow='';
+}
 function modalHead(title){return '<div class="modal-top"><h2>'+title+'</h2><button type="button" class="btn iconbtn" data-action="closeModal" aria-label="Cerrar">'+ic('close')+'</button></div>'}
 function optionAreas(sel=''){return db.areas.map(a=>'<option value="'+E(a)+'" '+(sel===a?'selected':'')+'>'+E(a)+'</option>').join('')}
 function habitModal(id=null){let h=db.habits.find(x=>x.id===id),weekdays=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];modal(modalHead(h?'Editar hábito':'Nuevo hábito')+'<form id="habit-form"><input type="hidden" name="id" value="'+E(h?.id||'')+'"><div class="field"><label>Nombre del hábito</label><input name="name" maxlength="70" required placeholder="Ej. Practicar francés" value="'+E(h?.name||'')+'"></div><div class="field"><label>Área asociada</label><select name="area">'+optionAreas(h?.area||'Salud')+'</select></div><div class="field"><label>Días en los que se exige</label><div class="days-selector">'+weekdays.map((d,i)=>'<label><input type="checkbox" name="weekday" value="'+i+'" '+((h?.days||[0,1,2,3,4,5,6]).includes(i)?'checked':'')+'>'+d+'</label>').join('')+'</div><div class="help">Los porcentajes solo cuentan días programados que ya hayan transcurrido, desde que creaste el hábito.</div></div><div class="modal-actions">'+(h?'<button type="button" class="btn danger" data-action="archiveHabit" data-id="'+h.id+'">Archivar hábito</button>':'')+'<button type="button" class="btn ghost" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Guardar hábito</button></div></form>')}
@@ -719,6 +728,7 @@ function renderInlineTaskSheet(t,logged,extra){
  '<div class="task-sheet-checkhead"><h3>Pasos de la actividad</h3><span class="task-sheet-progress">'+done+' / '+steps.length+' completados</span></div><div class="task-sheet-meter"><i style="width:'+(steps.length?100*done/steps.length:0)+'%"></i></div><div class="task-sheet-steps">'+steps.map(pulsoStepRow).join('')+'</div><button type="button" class="btn task-sheet-add" data-inline-add>＋ Añadir paso</button>'+
  '</section><section class="task-sheet-pane task-sheet-settings"><div class="sheet-kicker">02 · Organización</div><h3>Configuración de la actividad</h3><div class="field"><label>Bloque horario</label><select data-inline-field="block">'+BLOCKS.map(b=>'<option value="'+E(b.id)+'" '+(b.id===t.block?'selected':'')+'>'+E(b.start)+'–'+E(b.end)+' · '+E(b.title)+'</option>').join('')+'</select></div>'+
  '<div class="field-row"><div class="field"><label>Categoría</label><select data-inline-field="category"><option value="office">Oficina</option><option value="movement">Movimiento</option></select></div><div class="field"><label>Área</label><select data-inline-field="area">'+optionAreas(t.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select data-inline-field="urgency">'+optSelect(['Baja','Normal','Alta'],t.urgency||'Normal')+'</select></div><div class="field"><label>Estimación (min)</label><input type="number" data-inline-field="estimate" min="0" max="1440" value="'+num(t.estimate)+'"></div><div class="field"><label>Hora prevista</label><input type="time" data-inline-field="fixedTime" value="'+E(t.fixedTime||'')+'"></div></div>'+
+ taskHabitPicker(t.habitId||'',true)+
  '<div class="pulso-zen-facts">'+(t.required?'<span>Obligatoria</span>':'')+(logged?'<span>Registrado: '+dur(logged)+(extra?' · '+dur(extra)+' no productivos':'')+'</span>':'')+'</div><div class="pulso-zen-editor"><label>Útil (min)<input type="number" data-min="'+id+'" min="0" max="1440" step="0.5" placeholder="0"></label><label>Extra (min)<input type="number" data-extra="'+id+'" min="0" max="1440" step="0.5" placeholder="0"></label><label>Inicio real<input type="time" data-start="'+id+'" value="'+E(t.actualStart||'')+'"></label></div>'+
  '<div class="pulso-zen-actions"><button type="button" data-action="startTaskTimer" data-id="'+id+'">⏳ Iniciar temporizador</button><button type="button" data-action="logQuick" data-id="'+id+'">+ Registrar minutos</button><button type="button" data-action="editTask" data-id="'+id+'">Editar todo</button></div></section></div><div class="task-inline-save"><button type="button" class="btn primary small" data-inline-save>Guardar cambios</button><small>Guarda el texto, nuevos pasos y configuración. Las casillas de pasos guardados se sincronizan al marcarlas.</small></div></div>';
 }
@@ -728,7 +738,7 @@ function saveInlineTaskSheet(sheet){
  const block=read('block'),area=read('area'),category=read('category'),estimate=Number(read('estimate'));
  if(!BLOCKS.some(b=>b.id===block)||!db.areas.includes(area)||!['office','movement'].includes(category)||!Number.isFinite(estimate)||estimate<0||estimate>1440){toast('Revisa la configuración de la actividad.');return false;}
  if(t.block!==block){t.block=block;t.order=blockTasks(block).length;}
- Object.assign(t,{area,category,urgency:read('urgency'),estimate,fixedTime:read('fixedTime'),objective:sheet.querySelector('[data-inline-objective]').value.trim(),steps:pulsoReadStepRows(sheet)});
+ Object.assign(t,{area,category,habitId:activeHabitId(read('habitId')),urgency:read('urgency'),estimate,fixedTime:read('fixedTime'),objective:sheet.querySelector('[data-inline-objective]').value.trim(),steps:pulsoReadStepRows(sheet)});
  if(db.timer?.taskId===t.id&&db.timer?.date===ui.date){db.timer.objective=t.objective;db.timer.area=t.area;}
  save();if(!storageOK){toast('No se pudieron guardar los cambios');return false;}render();toast('Actividad actualizada');return true;
 }
@@ -1093,11 +1103,73 @@ function pulsoPaintStepProgress(form){const steps=pulsoReadStepRows(form),done=s
 document.getElementById('modal-wrap').addEventListener('click',e=>{const form=e.target.closest('#task-form');if(!form)return;if(e.target.closest('[data-step-add]')){const list=form.querySelector('.task-sheet-steps');if(list.children.length>=60){toast('Máximo 60 pasos por tarea');return;}list.insertAdjacentHTML('beforeend',pulsoStepRow({id:aid(),text:'',done:false}));list.lastElementChild.querySelector('input[type=text]').focus();pulsoPaintStepProgress(form);}else if(e.target.closest('[data-step-remove]')){e.target.closest('.task-step-row').remove();pulsoPaintStepProgress(form);}});
 document.getElementById('modal-wrap').addEventListener('input',e=>{const form=e.target.closest('#task-form');if(form&&e.target.closest('.task-step-row'))pulsoPaintStepProgress(form);});
 document.getElementById('modal-wrap').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.task-step-row input[type=text]')){e.preventDefault();e.target.closest('#task-form').querySelector('[data-step-add]').click();}});
+
+/* Manage habits from either activity editor without destroying the task draft. */
+let taskHabitReturn=null;
+function taskHabitOptions(selected=''){
+ return '<option value="">Sin hábito</option>'+db.habits.filter(h=>h.active!==false).map(h=>'<option value="'+E(h.id)+'" '+(selected===h.id?'selected':'')+'>'+E(h.name)+(isCalendarHabit(h)?' · '+E(calendarFrequency(h)):'')+'</option>').join('');
+}
+function taskHabitPicker(selected='',inline=false){
+ return '<div class="field task-habit-picker"><label>Vincular hábito (se marca al completar la actividad)</label><select '+(inline?'data-inline-field="habitId"':'name="habitId"')+'>'+taskHabitOptions(selected)+'</select><div class="task-habit-actions"><button type="button" class="btn small" data-habit-picker-add>＋ Añadir hábito</button><button type="button" class="btn small danger" data-habit-picker-remove '+(!db.habits.some(h=>h.id===selected&&h.active!==false)?'disabled':'')+'>Eliminar hábito</button></div><small class="help">Para quitar solo la asociación, elige Sin hábito. Eliminar archiva el hábito de todo PULSO.</small></div>';
+}
+function refreshTaskHabitPicker(picker,selected){
+ if(!picker?.isConnected)return;
+ const select=picker.querySelector('select');
+ select.innerHTML=taskHabitOptions(selected);
+ select.value=db.habits.some(h=>h.id===selected&&h.active!==false)?selected:'';
+ picker.querySelector('[data-habit-picker-remove]').disabled=!select.value;
+}
+function activeHabitId(id){
+ return db.habits.some(h=>h.id===id&&h.active!==false)?id:'';
+}
+function archivePulsoHabit(h,protectedTaskId=''){
+ h.active=false;h.archivedAt=nowDate();
+ for(const [date,day] of Object.entries(db.days)){
+  if(date<nowDate())continue;
+  day.tasks=(day.tasks||[]).filter(t=>{
+   if(t.habitId!==h.id||t.done||t.id===db.timer?.taskId||t.id===protectedTaskId||!['daily','calendar'].includes(t.recurrence))return true;
+   retireCalendarTask(date,t);return false;
+  });
+ }
+}
+function openTaskHabitEditor(picker){
+ const owner=picker.closest('#task-form,.task-inline-sheet');if(!owner)return;
+ const host=document.getElementById('modal'),select=picker.querySelector('select');
+ const isModal=owner.id==='task-form';
+ const draft=isModal?document.createDocumentFragment():null;
+ if(draft)while(host.firstChild)draft.appendChild(host.firstChild);
+ taskHabitReturn={picker,draft,owner,selected:select.value};
+ habitModal();
+ const f=document.getElementById('habit-form');
+ if(f){
+  const title=isModal?owner.elements.title.value:taskFromId(owner.dataset.inlineTask)?.title;
+  const area=isModal?owner.elements.area.value:owner.querySelector('[data-inline-field="area"]')?.value;
+  if(title)f.elements.name.value=title.slice(0,70);
+  if(area&&db.areas.includes(area))f.elements.area.value=area;
+ }
+}
+document.addEventListener('change',e=>{
+ const picker=e.target.closest('.task-habit-picker');if(picker&&e.target.matches('select'))picker.querySelector('[data-habit-picker-remove]').disabled=!activeHabitId(e.target.value);
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-habit-picker-add],[data-habit-picker-remove]');if(!b)return;
+ const picker=b.closest('.task-habit-picker');if(!picker)return;
+ if(b.hasAttribute('data-habit-picker-add')){openTaskHabitEditor(picker);return;}
+ const selected=picker.querySelector('select').value,h=db.habits.find(h=>h.id===selected&&h.active!==false);
+ if(!h||!confirm('¿Eliminar «'+h.name+'» de tus hábitos? Dejará de aparecer en las actividades futuras. Se conserva el historial y no se borra esta actividad.'))return;
+ const owner=picker.closest('#task-form,.task-inline-sheet'),taskId=owner?.id==='task-form'?owner.elements.id.value:owner?.dataset.inlineTask||'';
+ archivePulsoHabit(h,taskId);
+ const t=taskId?taskFromId(taskId):null;
+ // Preserve the current activity as a standalone task, including its steps.
+ if(t&&!t.done&&t.habitId===h.id){t.habitId='';if(['daily','calendar'].includes(t.recurrence)){delete t.recurrence;delete t.calendarDue;}}
+ save();refreshTaskHabitPicker(picker,'');toast('Hábito eliminado de la lista. Historial conservado.');
+});
+
 function taskModal(id=null,block='b2'){
  const t=id?taskFromId(id):null;block=t?.block||block;const steps=pulsoTaskSteps(t),done=steps.filter(x=>x.done).length;
  modal(modalHead(t?'Detalle de actividad':'Nueva actividad')+'<form id="task-form"><input type="hidden" name="id" value="'+E(t?.id||'')+'"><div class="field"><label>Nombre de la actividad</label><input class="task-sheet-name" name="title" maxlength="120" required value="'+E(t?.title||'')+'" placeholder="Ej. Practicar handstand"></div>'+
  '<div class="task-sheet-grid"><section class="task-sheet-pane"><div class="sheet-kicker">01 · Enfoque</div><h3>Objetivo o resultado buscado</h3><p class="tagline">Define qué quieres conseguir al terminar esta actividad.</p><div class="field"><textarea class="task-sheet-objective" name="objective" maxlength="2000" placeholder="Describe el resultado, instrucciones o notas…">'+E(t?.objective||'')+'</textarea></div><div class="task-sheet-checkhead"><h3>Pasos de la actividad</h3><span class="task-sheet-progress">'+done+' / '+steps.length+' completados</span></div><div class="task-sheet-meter"><i style="width:'+(steps.length?100*done/steps.length:0)+'%"></i></div><div class="task-sheet-steps">'+steps.map(pulsoStepRow).join('')+'</div><button type="button" class="btn task-sheet-add" data-step-add>＋ Añadir paso</button></section>'+
- '<section class="task-sheet-pane task-sheet-settings"><div class="sheet-kicker">02 · Organización</div><h3>Configuración de la tarea</h3><p class="tagline">Planifica cuándo y cómo registrar tu tiempo.</p><div class="field"><label>Bloque</label><select name="block">'+BLOCKS.map(b=>'<option value="'+b.id+'" '+(block===b.id?'selected':'')+'>'+b.start+'–'+b.end+' · '+E(b.title)+'</option>').join('')+'</select></div><div class="field-row"><div class="field"><label>Área</label><select name="area">'+optionAreas(t?.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select name="urgency">'+optSelect(['Baja','Normal','Alta'],t?.urgency||'Normal')+'</select></div><div class="field"><label>Estimación (min)</label><input type="number" name="estimate" step="1" min="0" value="'+num(t?.estimate)+'"></div><div class="field"><label>Hora prevista</label><input type="time" name="fixedTime" value="'+E(t?.fixedTime||'')+'"></div><div class="field"><label>Hora real de inicio</label><input type="time" name="actualStart" value="'+E(t?.actualStart||'')+'"></div></div><div class="field" style="margin-top:14px"><label>Vincular hábito (se marca al completar la tarea)</label><select name="habitId"><option value="">Sin hábito</option>'+db.habits.filter(h=>h.active!==false||h.id===t?.habitId).map(h=>'<option value="'+E(h.id)+'" '+(t?.habitId===h.id?'selected':'')+'>'+E(h.name)+'</option>').join('')+'</select></div><label class="switch-row"><input type="checkbox" name="required" '+(t?.required?'checked':'')+'> Obligatoria</label></section></div><div class="modal-actions">'+(t?'<button class="btn danger" type="button" data-action="deleteTask" data-id="'+E(t.id)+'">Eliminar</button>':'')+'<button class="btn" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Guardar actividad</button></div></form>');
+ '<section class="task-sheet-pane task-sheet-settings"><div class="sheet-kicker">02 · Organización</div><h3>Configuración de la tarea</h3><p class="tagline">Planifica cuándo y cómo registrar tu tiempo.</p><div class="field"><label>Bloque</label><select name="block">'+BLOCKS.map(b=>'<option value="'+b.id+'" '+(block===b.id?'selected':'')+'>'+b.start+'–'+b.end+' · '+E(b.title)+'</option>').join('')+'</select></div><div class="field-row"><div class="field"><label>Área</label><select name="area">'+optionAreas(t?.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select name="urgency">'+optSelect(['Baja','Normal','Alta'],t?.urgency||'Normal')+'</select></div><div class="field"><label>Estimación (min)</label><input type="number" name="estimate" step="1" min="0" value="'+num(t?.estimate)+'"></div><div class="field"><label>Hora prevista</label><input type="time" name="fixedTime" value="'+E(t?.fixedTime||'')+'"></div><div class="field"><label>Hora real de inicio</label><input type="time" name="actualStart" value="'+E(t?.actualStart||'')+'"></div></div>'+taskHabitPicker(t?.habitId||'')+'<label class="switch-row"><input type="checkbox" name="required" '+(t?.required?'checked':'')+'> Obligatoria</label></section></div><div class="modal-actions">'+(t?'<button class="btn danger" type="button" data-action="deleteTask" data-id="'+E(t.id)+'">Eliminar</button>':'')+'<button class="btn" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Guardar actividad</button></div></form>');
 }
 
 function habitModal(id=null){
@@ -1134,9 +1206,9 @@ function restoreFile(file){if(!file)return;let reader=new FileReader();reader.on
 const root=document.getElementById('shell');
 root.addEventListener('click',ev=>{let p=ev.target.closest('[data-page]');if(p){setPage(p.dataset.page);return}let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id=b.dataset.id;switch(a){case'prevDate':ui.date=datePlus(ui.date,-1);ui.month=ui.date.slice(0,7);render();break;case'nextDate':ui.date=datePlus(ui.date,1);ui.month=ui.date.slice(0,7);render();break;case'goToday':ui.date=nowDate();ui.month=ui.date.slice(0,7);render();break;case'newTask':taskModal();break;case'pulsoAccount':if(window.EcosistemaCloud){window.EcosistemaCloud.open();}else{toast('No se cargó el módulo de cuenta. Actualiza la página.');}break;case'pulsoImport':pulsoImportModal();break;case'newTaskBlock':taskModal(null,b.dataset.block);break;case'editTask':taskModal(id);break;case'focusTask':ui.page='plan';render();setTimeout(()=>{let target=document.querySelector('[data-task="'+id+'"]');target?.scrollIntoView({behavior:'smooth',block:'center'});target?.animate([{background:'#3b5d98'},{background:'#0e1a2d'}],{duration:1600})},35);break;case'openBlock':ui.page='plan';render();setTimeout(()=>document.querySelector('[data-block-card="'+b.dataset.block+'"]')?.scrollIntoView({behavior:'smooth',block:'center'}),30);break;case'moveTask':moveTask(id,num(b.dataset.dir));break;case'moveTaskNow':moveTaskNow(id);break;case'logQuick':quickLog(id);break;case'startTaskTimer':startTimer(id);break;case'toggleHabit':toggleHabit(id,b.dataset.date);break;case'newHabit':habitModal();break;case'editHabit':habitModal(id);break;case'newSession':sessionModal();break;case'newArea':areaModal();break;case'exportJSON':exportJSON();break;case'exportCSV':exportCSV();break;case'importJSON':document.getElementById('import-file')?.click();break;case'resetData':resetData();break;case'startTimer':startTimer();break;}});
 root.addEventListener('change',ev=>{let t=ev.target;if(t.id==='main-date'){if(t.value){ui.date=t.value;ui.month=ui.date.slice(0,7);render()}return}if(t.id==='habit-month'){ui.month=t.value||ui.month;render();return}if(t.id==='time-scope'){ui.timeScope=t.value;render();return}if(t.matches('[data-action="toggleTask"]')){toggleTask(t.dataset.id);return}if(t.matches('[data-target]')){db.targets[t.dataset.target]=Math.min(168,Math.max(0,num(t.value)));save();render();toast('Meta semanal actualizada')}});
-document.getElementById('modal-wrap').addEventListener('click',ev=>{if(ev.target.id==='modal-wrap')closeModal();let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action;if(a==='closeModal')closeModal();if(a==='deleteTask')removeTask(b.dataset.id);if(a==='archiveHabit'){let h=db.habits.find(x=>x.id===b.dataset.id);if(h&&confirm('¿Archivar «'+h.name+'»? Dejará de aparecer en el seguimiento, pero se mantendrán sus datos.')){h.active=false;h.archivedAt=nowDate();ensureDay(nowDate());save();closeModal();render();toast('Hábito archivado')}}});
+document.getElementById('modal-wrap').addEventListener('click',ev=>{if(ev.target.id==='modal-wrap')closeModal();let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action;if(a==='closeModal')closeModal();if(a==='deleteTask')removeTask(b.dataset.id);if(a==='archiveHabit'){let h=db.habits.find(x=>x.id===b.dataset.id);if(h&&confirm('¿Archivar «'+h.name+'»? Dejará de aparecer en el seguimiento, pero se mantendrán sus datos.')){archivePulsoHabit(h);ensureDay(nowDate());save();closeModal();render();toast('Hábito archivado')}}});
 document.getElementById('modal-wrap').addEventListener('change',e=>{if(e.target.id==='session-task-select'){let t=taskFromId(e.target.value);if(t){let form=e.target.form;form.elements.area.value=t.area;form.elements.objective.value=t.objective||''}}});
-document.getElementById('modal-wrap').addEventListener('submit',e=>{e.preventDefault();let f=e.target,data=new FormData(f);if(f.getAttribute('id')==='pulso-import-form'){importPulsoTasks(data);return;}if(f.getAttribute('id')==='task-form'){let title=String(data.get('title')||'').trim(),block=String(data.get('block')),area=String(data.get('area')),id=String(data.get('id')||'');if(!title||!BLOCKS.some(b=>b.id===block)||!db.areas.includes(area))return;let t=id?taskFromId(id):null;if(t){let oldBlock=t.block;Object.assign(t,{title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:String(data.get('habitId')||''),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||'')});if(oldBlock!==block)t.order=blockTasks(block).length}else{t={id:aid(),title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:String(data.get('habitId')||''),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||''),done:false,createdAt:ui.date,order:blockTasks(block).length};ensureDay(ui.date).tasks.push(t)}t.steps=pulsoReadStepRows(f);if(db.timer?.taskId===t.id&&db.timer?.date===ui.date){db.timer.objective=t.objective;db.timer.title=t.title;db.timer.area=t.area;}save();closeModal();render();toast(id?'Tarea actualizada':'Tarea añadida al plan')}
+document.getElementById('modal-wrap').addEventListener('submit',e=>{e.preventDefault();let f=e.target,data=new FormData(f);if(f.getAttribute('id')==='pulso-import-form'){importPulsoTasks(data);return;}if(f.getAttribute('id')==='task-form'){let title=String(data.get('title')||'').trim(),block=String(data.get('block')),area=String(data.get('area')),id=String(data.get('id')||'');if(!title||!BLOCKS.some(b=>b.id===block)||!db.areas.includes(area))return;let t=id?taskFromId(id):null;if(t){let oldBlock=t.block;Object.assign(t,{title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:activeHabitId(String(data.get('habitId')||'')),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||'')});if(oldBlock!==block)t.order=blockTasks(block).length}else{t={id:aid(),title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:activeHabitId(String(data.get('habitId')||'')),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||''),done:false,createdAt:ui.date,order:blockTasks(block).length};ensureDay(ui.date).tasks.push(t)}t.steps=pulsoReadStepRows(f);if(db.timer?.taskId===t.id&&db.timer?.date===ui.date){db.timer.objective=t.objective;db.timer.title=t.title;db.timer.area=t.area;}save();closeModal();render();toast(id?'Tarea actualizada':'Tarea añadida al plan')}
 if(f.getAttribute('id')==='habit-form'){
  const name=String(data.get('name')||'').trim(),area=String(data.get('area')),days=data.getAll('weekday').map(Number),id=String(data.get('id')||''),mode=String(data.get('habitMode')||'daily'),calendar=['variable','fixed','monthly'].includes(mode);
  const n=Math.round(Number(data.get('interval')))*(data.get('unit')==='weeks'?7:1),monthDay=Math.round(Number(data.get('monthDay'))),anchor=String(data.get('anchor')||'');
@@ -1148,6 +1220,12 @@ if(f.getAttribute('id')==='habit-form'){
  if(calendar){Object.assign(h,{calendarMode:mode,intervalDays:mode==='monthly'?1:n,monthDay:mode==='monthly'?monthDay:1,calendarAnchor:anchor,calendarBlock:String(data.get('calendarBlock')||'b1'),calendarCategory:data.get('calendarCategory')==='office'?'office':'movement'});}
  else delete h.calendarMode;
  if(scheduleChanged||!calendar){for(const [date,day] of Object.entries(db.days)){day.tasks=(day.tasks||[]).filter(t=>{if(t.habitId!==h.id||t.recurrence!=='calendar'||t.done||db.timer?.taskId===t.id)return true;retireCalendarTask(date,t);return false;});}}
+ if(taskHabitReturn){
+  taskHabitReturn.selected=h.id;
+  // The task draft is still open; let normal agenda reconciliation occur
+  // after it is saved or closed rather than adding a duplicate task now.
+  save();closeModal();toast('Hábito añadido. Guarda la actividad para vincularlo.');return;
+ }
  ensureDay(nowDate());save();closeModal();render();toast(id?'Hábito actualizado':'Hábito añadido');
 }
 
