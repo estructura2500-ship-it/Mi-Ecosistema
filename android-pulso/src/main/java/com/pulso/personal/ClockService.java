@@ -89,7 +89,7 @@ public class ClockService extends Service{
   micro=label("",17);micro.setGravity(Gravity.CENTER);micro.setMinHeight(dp(38));
   micro.setTypeface(Typeface.MONOSPACE);micro.setMaxLines(2);
   micro.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
-  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else layoutSize(0);});
+  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else {int saved=prefs.getInt("size",1);layoutSize(saved==3?0:saved);}});
   micro.setOnTouchListener(new View.OnTouchListener(){
    int x,y;float rx,ry;boolean dragged;
    public boolean onTouch(View v,MotionEvent e){
@@ -255,11 +255,17 @@ public class ClockService extends Service{
    action(actions,control("+5","Añadir cinco minutos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("extend-timer",kind,5)));
   }
   Button pause=control("Ⅱ","Pausar reloj",accent,surface,stroke,()->{
+   if(!watch&&ringing)quiet();
    JSONObject state=clock(kind);if(state!=null)command(state.optBoolean("running")?"pause-session":"resume-session",kind,0);
   });
   action(actions,pause);
   action(actions,control("↪","Guardar tiempo y liberar reloj",PulsoSkin.TEXT,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("release-session",kind,0)));
-  action(actions,control("✓","Guardar tiempo",PulsoSkin.GREEN,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("finish-session",kind,0)));
+  action(actions,control("✓","Revisar y guardar tiempo",PulsoSkin.GREEN,PulsoSkin.PANEL,PulsoSkin.STROKE,()->{
+   if(!watch&&ringing)quiet();
+   open("review-session",kind);
+   command("review-session",kind,0);
+   layoutSize(3);
+  }));
   Button more=control("⋯","Opciones del reloj",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->{});
   more.setOnClickListener(v->{PopupMenu menu=new PopupMenu(this,more);menu.getMenu().add("Reiniciar");menu.getMenu().add("Descartar");menu.setOnMenuItemClickListener(item->{open("Reiniciar".contentEquals(item.getTitle())?"restart-session":"discard-session",kind);return true;});menu.show();});action(actions,more);
   if(watch){watchValue=value;watchTitle=title;watchMode=mode;pauseWatch=pause;}
