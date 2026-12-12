@@ -12,11 +12,11 @@ import android.widget.TextView;
 
 /** Native equivalents of the shared PULSO web colors and control geometry. */
 final class PulsoSkin {
- static final int BG=0xff070e1b, PANEL=0xff101d32, PANEL2=0xff14243c, PANEL3=0xff0b1629;
- static final int STROKE=0xff263b57, TEXT=0xfff3f7ff, MUTED=0xffa6b9d5;
- static final int BLUE=0xffafcaff, BLUE_SURFACE=0xff203959, BLUE_STROKE=0xff4267a1;
- static final int GREEN=0xff83e7c7, GREEN_SURFACE=0xff183a36, GREEN_STROKE=0xff37695e;
- static final int RED=0xffffa7b5, RED_SURFACE=0xff3b2436, RED_STROKE=0xff75475c;
+ static final int BG=0xffb9e7fc, PANEL=0xfff5fcff, PANEL2=0xffd9f2ff, PANEL3=0xffffffff;
+ static final int STROKE=0xffa3cce2, TEXT=0xff113657, MUTED=0xff395e79;
+ static final int BLUE=0xff056298, BLUE_SURFACE=0xffc3eaff, BLUE_STROKE=0xff78bddd;
+ static final int GREEN=0xff12684f, GREEN_SURFACE=0xffd4f5e7, GREEN_STROKE=0xff78c9ab;
+ static final int RED=0xffa52945, RED_SURFACE=0xffffedf2, RED_STROKE=0xffee9eae;
 
  private PulsoSkin(){}
  static int dp(Context ctx,int value){return Math.round(value*ctx.getResources().getDisplayMetrics().density);}
