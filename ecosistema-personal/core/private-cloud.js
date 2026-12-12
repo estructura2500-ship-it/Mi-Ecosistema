@@ -152,12 +152,43 @@
     }
     return Object.keys(keys).length ? {schema:1,keys} : null;
   }
-  function digest(data) {
+  function hashSnapshot(data) {
     if(!data)return '';
     const str=JSON.stringify(data);
     let hash=2166136261;
     for(let i=0;i<str.length;i++){hash^=str.charCodeAt(i);hash=Math.imul(hash,16777619);}
     return (hash>>>0).toString(16) + ':' + str.length;
+  }
+  // JSONB changes object-key order. Compare semantic data, not transport order.
+  // Keep array order: it can be meaningful in PULSO.
+  function sortedSnapshot(value){
+    if(Array.isArray(value))return value.map(sortedSnapshot);
+    if(value!==null&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,sortedSnapshot(value[k])]));
+    return value;
+  }
+  function digest(data) {
+    if(!data||appId!=='pulso')return hashSnapshot(data);
+    const keys=Object.fromEntries(Object.keys(data.keys||{}).sort().map(k=>{
+      const raw=data.keys[k];let value=raw;
+      if(typeof raw==='string'){try{value=JSON.parse(raw);}catch(e){}}
+      return [k,sortedSnapshot(value)];
+    }));
+    return 'v2:'+hashSnapshot(sortedSnapshot({schema:data.schema,keys}));
+  }
+  function matchesPrior(prior,payload){
+    if(!prior||!payload)return false;
+    if(prior.digest===digest(payload))return true;
+    if(appId!=='pulso'||String(prior.digest).startsWith('v2:'))return false;
+    // Migrate the two layouts used by existing local and JSONB snapshots.
+    return [payload,{schema:payload.schema,keys:payload.keys},{keys:payload.keys,schema:payload.schema}].some(v=>hashSnapshot(v)===prior.digest);
+  }
+  function syncDecision(local,remote,prior){
+    if(!remote)return local?'push-new':'empty';
+    if(!local)return 'pull';
+    if(digest(local)===digest(remote.payload))return 'equal';
+    if(prior&&matchesPrior(prior,local)&&remote.revision>prior.revision)return 'pull';
+    if(prior&&prior.revision===remote.revision&&!matchesPrior(prior,local))return 'push';
+    return 'conflict';
   }
   function metaKey(){return META_PREFIX+(session?.user?.id||'')+':'+appId;}
   function saveMeta(revision,payload) {storeJson(metaKey(),{revision,digest:digest(payload),updatedAt:new Date().toISOString()}); if(allowed && session?.user?.id) nativeSet.call(localStorage,OWNER_PREFIX+appId,session.user.id);}
@@ -205,7 +236,7 @@
       // A synchronized baseline is already on the server (including its
       // private revision history); do not trigger downloads on routine pulls.
       const prior=appId==='pulso' ? readJson(metaKey()) : null;
-      if(!prior || prior.digest!==digest(previous))exportEmergency(previous);
+      if(!matchesPrior(prior,previous))exportEmergency(previous);
     }
     applying=true;
     for(const key of APP_KEYS[appId]) {
@@ -233,7 +264,7 @@
       '.modal-wrap.visible, .task-inline-sheet, .agenda-drag-active, .app input:not([type=checkbox]):focus, .app textarea:focus, .app select:focus, .app [contenteditable=true]:focus');
   }
   function syncPulsoWhenVisible(){
-    if(appId==='pulso' && document.visibilityState==='visible' && !conflictRemote && (!dialog || dialog.hidden))sync();
+    if(appId==='pulso' && document.visibilityState==='visible')sync();
   }
   async function sync(){
     if(expirePulsoSession()){refreshPulsoGate();return;}
@@ -250,20 +281,17 @@
       const remote=await remoteGet();
       if(activeUser!==session?.user?.id || !session)return;
       const local=getSnapshot(), prior=readJson(metaKey());
-      if(!remote){
-        if(local)await remotePut(local,0);else setStatus('Sesión activa. Aún no hay registros para subir.');
-        current=true;
-      } else if(!local){
+      const decision=syncDecision(local,remote,prior);
+      if(decision==='push-new'||decision==='push'){
+        await remotePut(local,remote?.revision||0);conflictRemote=null;current=true;
+      }else if(decision==='empty'){
+        setStatus('Sesión activa. Aún no hay registros para subir.');conflictRemote=null;current=true;
+      }else if(decision==='equal'){
+        saveMeta(remote.revision,remote.payload);setStatus('Datos al día.');conflictRemote=null;current=true;
+      }else if(decision==='pull'){
         if(!pulsoEditing()){applyRemote(remote);current=true;}
-      } else if(digest(local)===digest(remote.payload)){
-        saveMeta(remote.revision,remote.payload); setStatus('Datos al día.');
-        conflictRemote=null;current=true;
-      } else if(prior && prior.digest===digest(local) && remote.revision>prior.revision){
-        if(!pulsoEditing()){applyRemote(remote);current=true;}
-      } else if(prior && prior.revision===remote.revision && prior.digest!==digest(local)){
-        await remotePut(local,remote.revision);
-        conflictRemote=null;current=true;
-      } else {
+        else setStatus('Hay novedades en la nube. Se aplicarán cuando termines de editar.');
+      }else{
         showConflict(remote);
       }
     }catch(err) {setStatus('No se pudo sincronizar: '+err.message);}
@@ -293,7 +321,7 @@
   window.addEventListener('online',()=>sync());
   window.addEventListener('focus',()=>{if(allowed && !conflictRemote)sync();});
 
-  function closeDialog(){if(dialog&&!pulsoLocked())dialog.hidden=true;}
+  function closeDialog(){if(dialog&&!pulsoLocked()){dialog.hidden=true;if(appId==='pulso')sync();}}
   function renderDialog(){
     if(!dialog||dialog.hidden)return;
     const area=dialog.querySelector('#ecosistema-cloud-body');
@@ -419,8 +447,22 @@
       });
       area.querySelector('#ecs-signout')?.addEventListener('click',signOut);
       area.querySelector('#ecs-sync')?.addEventListener('click',()=>sync());
-      area.querySelector('#ecs-use-cloud')?.addEventListener('click',()=>{if(confirm('¿Restaurar la versión de la nube en esta aplicación? Se descargará una copia de tus datos locales antes de sustituirlos.'))applyRemote(conflictRemote);});
-      area.querySelector('#ecs-use-local')?.addEventListener('click',async()=>{if(!confirm('¿Reemplazar la versión en la nube por los datos de este navegador?'))return;try{await remotePut(getSnapshot(),conflictRemote.revision);conflictRemote=null;renderDialog();}catch(err){setStatus('Conflicto o error al guardar. Vuelve a sincronizar: '+err.message);}});
+      area.querySelector('#ecs-use-cloud')?.addEventListener('click',async()=>{
+        if(busy||!conflictRemote)return;
+        if(!confirm('¿Restaurar la versión de la nube en esta aplicación? Se descargará una copia de tus datos locales antes de sustituirlos.'))return;
+        const chosen=conflictRemote.revision;busy=true;
+        try{const latest=await remoteGet();if(!latest||latest.revision!==chosen){if(latest)showConflict(latest);setStatus('La copia de la nube cambió. Revisa las versiones antes de elegir.');return;}applyRemote(latest);}
+        catch(err){setStatus('No se pudo recuperar la nube: '+err.message);}
+        finally{busy=false;renderDialog();if(pendingSync){pendingSync=false;queueSync();}}
+      });
+      area.querySelector('#ecs-use-local')?.addEventListener('click',async()=>{
+        if(busy||!conflictRemote)return;
+        if(!confirm('¿Reemplazar la versión en la nube por los datos de este navegador?'))return;
+        const chosen=conflictRemote.revision;busy=true;
+        try{await remotePut(getSnapshot(),chosen);conflictRemote=null;}
+        catch(err){setStatus('Conflicto o error al guardar. Vuelve a sincronizar: '+err.message);}
+        finally{busy=false;renderDialog();if(pendingSync){pendingSync=false;queueSync();}}
+      });
     }
   }
   function openDialog(){
