@@ -869,17 +869,22 @@ function releasePulsoSession(kind,quiet=false){
  return true;
 }
 
-function resetPulsoSession(kind){
- if(!db[kind])return;
- if(!confirm('¿Reiniciar '+(kind==='timer'?'este temporizador':'el cronómetro general')+' desde cero?'))return;
- db[kind].elapsed=0;db[kind].startedAt=Date.now();db[kind].running=true;
- if(kind==='timer')db[kind].goalAlerted=false;
- save();updateTimerDock();toast('Tiempo reiniciado');
+function pulsoClockStamp(t){
+ return t?JSON.stringify([String(t.date||''),String(t.taskId||''),Number(t.startedAt||0),Number(t.elapsed||0),!!t.running,Number(t.goalSeconds||0)]):'';
 }
-function discardPulsoSession(kind){
- if(!db[kind]||!confirm('¿Descartar este tiempo sin registrarlo?'))return;
- db[kind]=null;save();render();toast('Tiempo descartado sin registrar');
+function confirmPulsoClockAction(kind,action){
+ const t=db[kind];if(!t)return;
+ if(window.EcosistemaCloud?.accessAllowed?.()!==true){toast('Inicia sesión en PULSO.');return;}
+ if(document.getElementById('modal-wrap').classList.contains('visible')){toast('Cierra el diálogo abierto antes de continuar.');return;}
+ const expectedClock=pulsoClockStamp(t),restart=action==='restart-session';
+ modal(modalHead(restart?'Reiniciar reloj':'Descartar tiempo')+'<p class="tagline">'+(restart?'El reloj empezará desde cero sin registrar el tiempo anterior.':'Se perderá el tiempo de esta sesión que aún no has guardado.')+'</p><div class="modal-actions"><button class="btn" type="button" data-action="closeModal">Cancelar</button><button type="button" class="btn '+(restart?'primary':'danger')+'" id="pulso-clock-confirm">'+(restart?'Reiniciar':'Descartar')+'</button></div>');
+ document.getElementById('pulso-clock-confirm').addEventListener('click',()=>{
+  closeModal();const result=executePulsoClockCommand({kind,action,confirmed:true,expectedClock});
+  if(!result.ok)toast(result.error);else toast(restart?'Tiempo reiniciado':'Tiempo descartado sin registrar');
+ },{once:true});
 }
+function resetPulsoSession(kind){confirmPulsoClockAction(kind,'restart-session');}
+function discardPulsoSession(kind){confirmPulsoClockAction(kind,'discard-session');}
 function pulsoSessionTaskSelector(t){
  const all=dayTasks(nowDate()).slice().sort((a,b)=>num(a.order)-num(b.order));
  return '<select id="pulso-choose-timer-task" aria-label="Asignar actividad al temporizador">'+
@@ -1153,7 +1158,11 @@ if(f.getAttribute('id')==='reward-form'){let id=String(data.get('id')||''),name=
 if(f.getAttribute('id')==='timer-end-form'){let t=db.timer;if(!t)return;let elapsed=Math.max(1,timerElapsed()),extra=Math.max(0,Math.round(num(data.get('extra'))*60));if(extra>elapsed){toast('El tiempo extra no puede superar al total.');return}let useful=elapsed-extra,startTime=String(data.get('startTime')||'');let task=t.taskId?dayTasks(t.date).find(x=>x.id===t.taskId):null;if(task&&startTime)task.actualStart=startTime;db.sessions.push({id:aid(),date:t.date,taskId:t.taskId,area:t.area,objective:t.objective,title:t.title,seconds:useful,nonProductiveSeconds:extra,startTime,note:'',kind:'timer',createdAt:new Date().toISOString()});db.timer=null;save();closeModal();render();toast('Cronómetro guardado')}
 });
 
-document.addEventListener('click',e=>{let b=e.target.closest('#timer-dock [data-action]');if(!b)return;switch(b.dataset.action){case'pauseTimer':timerPause();break;case'resumeTimer':timerResume();break;case'endTimer':timerEnd();break}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('#timer-dock [data-action]');if(!b)return;
+ const action={pauseTimer:'pause-session',resumeTimer:'resume-session',endTimer:'release-session'}[b.dataset.action];
+ if(action){const r=executePulsoClockCommand({kind:'timer',action});if(!r.ok)toast(r.error);}
+});
 document.addEventListener('change',e=>{if(e.target.id==='import-file'){restoreFile(e.target.files?.[0]);e.target.value=''}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('modal-wrap').classList.contains('visible'))closeModal()});
 
@@ -1302,12 +1311,13 @@ root.addEventListener('click',ev=>{const btn=ev.target.closest('[data-action="st
 document.addEventListener('click',ev=>{
  const btn=ev.target.closest('#timer-dock [data-action]');if(!btn)return;
  switch(btn.dataset.action){
-  case 'pauseGeneralStopwatch':pauseGeneralStopwatch();break;
-  case 'resumeGeneralStopwatch':resumeGeneralStopwatch();break;
-  case 'saveGeneralStopwatch':saveGeneralStopwatch();break;
+  case 'pauseGeneralStopwatch':case 'resumeGeneralStopwatch':case 'saveGeneralStopwatch':{
+   const action={pauseGeneralStopwatch:'pause-session',resumeGeneralStopwatch:'resume-session',saveGeneralStopwatch:'release-session'}[btn.dataset.action];
+   const r=executePulsoClockCommand({kind:'stopwatch',action});if(!r.ok)toast(r.error);break;
+  }
   case 'resetGeneralStopwatch':resetPulsoSession('stopwatch');break;
   case 'discardGeneralStopwatch':discardPulsoSession('stopwatch');break;
-  case 'extendPulsoTimer':extendPulsoTimer(Number(btn.dataset.minutes));break;
+  case 'extendPulsoTimer':{const r=executePulsoClockCommand({kind:'timer',action:'extend-timer',minutes:Number(btn.dataset.minutes)});if(!r.ok)toast(r.error);break;}
   case 'resetPulsoTimer':resetPulsoSession('timer');break;
   case 'discardPulsoTimer':discardPulsoSession('timer');break;
  }
@@ -1339,18 +1349,18 @@ function executePulsoClockCommand(c){
   if(!t){error='No hay un reloj activo.';}
   else if(action==='pause-session'||action==='resume-session'){
    const running=action==='resume-session';
-   if(t.running!==running){if(running){t.startedAt=Date.now();t.running=true;}else{t.elapsed=kind==='timer'?timerElapsed():generalStopwatchElapsed();t.running=false;}save();if(!storageOK)Object.assign(t,old);else updateTimerDock();}
-   ok=storageOK;
+   if(t.running===running){ok=true;}else{if(running){t.startedAt=Date.now();t.running=true;}else{t.elapsed=kind==='timer'?timerElapsed():generalStopwatchElapsed();t.running=false;}save();if(!storageOK)Object.assign(t,old);else updateTimerDock();ok=storageOK;}
   }else if(action==='extend-timer'&&kind==='timer'){
-   ok=extendPulsoTimer(c.minutes)&&storageOK;if(!ok)Object.assign(t,old);
+   ok=extendPulsoTimer(c.minutes)&&storageOK;if(!ok){Object.assign(t,old);updateTimerDock();}
   }else if(action==='finish-session'||action==='release-session'){
    // The floating save button saves real time and releases the clock without
    // depending on a hidden form in a background browser tab.
    ok=releasePulsoSession(kind);
    if(!ok)error='Cierra el diálogo de PULSO y vuelve a guardar.';
   }else if(action==='restart-session'||action==='discard-session'){
-   if(document.hidden){error='Abre PULSO para confirmar esta acción.';}
-   else if(confirm(action==='restart-session'?'¿Reiniciar este reloj desde cero?':'¿Descartar este tiempo sin guardarlo?')){
+   if(c.confirmed===true&&c.expectedClock!==pulsoClockStamp(t)){error='El reloj cambió desde que abriste el menú. Comprueba su estado y vuelve a confirmar.';}
+   else if(c.confirmed!==true&&document.hidden){error='Abre PULSO para confirmar esta acción o actualiza la extensión.';}
+   else if(c.confirmed===true||confirm(action==='restart-session'?'¿Reiniciar este reloj desde cero?':'¿Descartar este tiempo sin guardarlo?')){
     if(action==='restart-session'){t.elapsed=0;t.startedAt=Date.now();t.running=true;if(kind==='timer')t.goalAlerted=false;}
     else db[kind]=null;
     save();ok=storageOK;if(!ok){db[kind]=t;Object.assign(t,old);}render();
