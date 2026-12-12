@@ -252,7 +252,7 @@ public class ClockService extends Service{
   String kind=watch?"stopwatch":"timer";
   if(!watch){
    action(actions,control("◎","Ver objetivo y pasos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->{expanded=!expanded;structure="";paint();}));
-   action(actions,control("+5","Añadir cinco minutos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("extend-timer",kind,5)));
+   action(actions,control("+1","Añadir un minuto",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("extend-timer",kind,1)));
   }
   Button pause=control("Ⅱ","Pausar reloj",accent,surface,stroke,()->{
    if(!watch&&ringing)quiet();
