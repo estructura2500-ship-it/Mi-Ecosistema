@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#101d32"/><rect x="74" y="74" width="364" height="364" rx="92" fill="#263e63"/><path d="M123 261h79l42-103 63 196 38-93h44" fill="none" stroke="#f4f7ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385" cy="125" r="24" fill="#4fe0b4"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+ <defs><linearGradient id="sky" x1="0" y1="0" x2=".35" y2="1"><stop stop-color="#65d5ff"/><stop offset="1" stop-color="#0788d6"/></linearGradient></defs>
+ <rect width="128" height="128" rx="30" fill="url(#sky)"/>
+ <g transform="translate(94 32)" stroke="#ffea85" stroke-width="4.5" stroke-linecap="round">
+ <circle r="12" fill="#ffdb53" stroke="none"/>
+ <path d="M0-19v-4M0 19v4M19 0h4M-19 0h-4M13 13l3 3M-13-13l-3-3M-13 13l-3 3M13-13l3-3"/>
+ </g>
+ <path d="M15 71H40L53 37L72 99L84 71H112" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
