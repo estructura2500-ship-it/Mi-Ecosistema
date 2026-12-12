@@ -81,6 +81,32 @@ public class ClockService extends Service{
   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
    if(r-l!=or-ol||b-t!=ob-ot)moveTo(lp.x,lp.y);
   });
+  full=new LinearLayout(this);full.setOrientation(LinearLayout.VERTICAL);
+  while(panel.getChildCount()>0){
+   View child=panel.getChildAt(0);panel.removeViewAt(0);full.addView(child);
+  }
+  panel.addView(full);
+  micro=label("",17);micro.setGravity(Gravity.CENTER);micro.setMinHeight(dp(38));
+  micro.setTypeface(Typeface.MONOSPACE);micro.setMaxLines(2);
+  micro.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
+  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else layoutSize(0);});
+  micro.setOnTouchListener(new View.OnTouchListener(){
+   int x,y;float rx,ry;boolean dragged;
+   public boolean onTouch(View v,MotionEvent e){
+    switch(e.getActionMasked()){
+     case MotionEvent.ACTION_DOWN:
+      x=lp.x;y=lp.y;rx=e.getRawX();ry=e.getRawY();dragged=false;return true;
+     case MotionEvent.ACTION_MOVE:
+      int dx=Math.round(e.getRawX()-rx),dy=Math.round(e.getRawY()-ry);
+      if(Math.hypot(dx,dy)>ViewConfiguration.get(v.getContext()).getScaledTouchSlop())dragged=true;
+      if(dragged)moveTo(x+dx,y+dy);return true;
+     case MotionEvent.ACTION_UP:if(!dragged)v.performClick();return true;
+     default:return true;
+    }
+   }
+  });
+  panel.addView(micro,new LinearLayout.LayoutParams(-1,-2));
+  fold=option("Reducir a Micro",()->resize(3));full.addView(fold,1);
   resize(prefs.getInt("size",1));
   try{wm.addView(panel,lp);}catch(Exception e){stopSelf();return;}handler.post(tick);
  }
@@ -94,10 +120,22 @@ public class ClockService extends Service{
   Button b=PulsoSkin.button(this,title,13,PulsoSkin.TEXT,PulsoSkin.PANEL2,PulsoSkin.BLUE_STROKE);
   b.setMinHeight(dp(44));b.setOnClickListener(v->callback.run());return b;
  }
+ LinearLayout full;
+ TextView micro;
+ Button fold;
  void resize(int size){
   prefs.edit().putInt("size",size).apply();
+  layoutSize(size);
+ }
+ void layoutSize(int size){
+  boolean small=size==3;
+  options.setVisibility(View.GONE);
+  full.setVisibility(small?View.GONE:View.VISIBLE);
+  micro.setVisibility(small?View.VISIBLE:View.GONE);
+  fold.setVisibility(prefs.getInt("size",1)==3?View.VISIBLE:View.GONE);
+  if(small)size=0;
   Point screen=new Point();wm.getDefaultDisplay().getSize(screen);
-  lp.width=Math.min(screen.x-dp(12),dp(new int[]{232,280,342}[size]));
+  lp.width=Math.min(screen.x-dp(12),dp(small?116:new int[]{232,280,342}[size]));
   for(TextView value:new TextView[]{timerValue,watchValue})value.setTextSize(20+size*5);
   for(TextView title:new TextView[]{timerTitle,watchTitle})title.setVisibility(size==0?View.GONE:View.VISIBLE);
   for(LinearLayout row:new LinearLayout[]{timerRow,watchRow}){
@@ -115,6 +153,7 @@ public class ClockService extends Service{
   options.removeAllViews();
   LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);options.addView(list);
   options.setVisibility(View.VISIBLE);
+  list.addView(option("Micro · Solo reloj",()->resize(3)));
   LinearLayout sizes=new LinearLayout(this);list.addView(sizes);
   for(int i=0;i<3;i++){
    final int n=i;
@@ -244,6 +283,13 @@ public class ClockService extends Service{
   if(panel==null)return;
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
   monitor(t);
+  if(micro.getVisibility()==View.VISIBLE){
+   String time=t==null?"":fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t)));
+   if(w!=null)time+=(t==null?"":"\n")+fmt(elapsed(w));
+   micro.setTextColor(ringing?PulsoSkin.RED:t!=null?PulsoSkin.BLUE:PulsoSkin.GREEN);
+   micro.setText(ringing?"■ Detener":time.isEmpty()?"PULSO":time);
+   micro.setContentDescription(ringing?"Detener alarma":time+" · Toca para ver controles o arrastra para mover");
+  }
   if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
   if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
   MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
