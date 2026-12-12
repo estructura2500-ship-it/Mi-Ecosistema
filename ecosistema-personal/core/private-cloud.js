@@ -264,7 +264,7 @@
       '.modal-wrap.visible, .task-inline-sheet, .agenda-drag-active, .app input:not([type=checkbox]):focus, .app textarea:focus, .app select:focus, .app [contenteditable=true]:focus');
   }
   function syncPulsoWhenVisible(){
-    if(appId==='pulso' && document.visibilityState==='visible')sync();
+    if(appId==='pulso' && document.visibilityState==='visible' && (!dialog || dialog.hidden))sync();
   }
   async function sync(){
     if(expirePulsoSession()){refreshPulsoGate();return;}
