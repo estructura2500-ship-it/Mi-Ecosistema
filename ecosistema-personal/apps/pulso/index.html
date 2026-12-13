@@ -470,15 +470,17 @@ html .theme-picker button[data-mode=night]{background:linear-gradient(130deg,#13
 </style>
 <style>
 /* Agenda */
-body.notes-page .topbar .top-actions,body.notes-page .topbar>div>span{display:none}
-body.notes-page .topbar{min-height:0;margin-bottom:16px}
-html[data-tone=night] body.notes-page .main{margin-right:0}
-html[data-tone=night] body.notes-page .topbar>div:first-child{min-height:0;background:none;padding:0;box-shadow:none}
-.notes-page .main{padding-bottom:22px}
-.nb{--ink:var(--text);--accent:var(--blue);--paper:var(--panel);--tint:var(--panel2);display:grid;grid-template-columns:clamp(215px,22vw,310px) minmax(0,1fr);color:var(--ink);background:var(--paper);border:1px solid var(--stroke);border-radius:19px;box-shadow:var(--shadow);overflow:hidden;min-height:470px;height:calc(100dvh - 134px)}
+/* The tab provides the height. Only the note body and the list scroll. */
+body.notes-page{min-height:0;overflow:hidden}
+body.notes-page #shell{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column}
+body.notes-page #shell .main{flex:1;min-height:0;min-width:0;margin-right:0;padding:0;max-width:none}
+body.notes-page #shell .topbar{display:none}
+body.notes-page #mobile-nav{position:static;flex:none}
+body.notes-page #content{height:100%;min-height:0}
+.nb{--ink:var(--text);--accent:var(--blue);--paper:var(--panel);--tint:var(--panel2);display:grid;grid-template-columns:clamp(242px,23vw,345px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);color:var(--ink);background:var(--paper);overflow:hidden;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 [data-tone=sky] .nb{--paper:#fff;--accent:#05649c;--tint:#edf8ff}
 [data-tone=sunset] .nb{--paper:#1c3558;--tint:#28466d;--accent:#ffdb9f}
-[data-tone=night] .nb{--paper:#1e191bf7;--tint:#302729;--accent:#f6c899}
+[data-tone=night] .nb{--paper:#1e191b;--tint:#302729;--accent:#f6c899}
 .nb *{box-sizing:border-box}
 .nb :is(button,input,select){font:inherit;color:inherit}
 .nb button,.nb select,.nb .nb-go{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:transparent;cursor:pointer;min-height:34px;padding:5px 8px;border-radius:8px;font-size:13px;line-height:1.25}
@@ -492,18 +494,24 @@ html[data-tone=night] body.notes-page .topbar>div:first-child{min-height:0;backg
 .nb-side{background:var(--tint);border-right:1px solid var(--stroke);padding:14px 10px 6px;gap:10px}
 .nb .nb-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .nb-side>.nb-row{justify-content:space-between;padding:0 4px}
-.nb .nb-list{overflow:auto;flex:1}
+.nb .nb-list,.nb .nb-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--stroke2) transparent}
+.nb .nb-list{padding:0 2px 10px}
+.nb-side>.nb-row>strong{font-size:18px;letter-spacing:-.4px}
+.nb-side #nb-count{font-weight:500;font-size:13px}
+.nb .nb-item:not([aria-current=true]):not(:hover){border-radius:0;border-bottom-color:var(--stroke)}
 .nb .nb-item{display:block;width:100%;text-align:left;padding:13px 12px;margin-bottom:4px;border-radius:11px;border:1px solid transparent}
 .nb .nb-item:is([aria-current=true],:hover){background:var(--paper);color:var(--ink);border-color:var(--stroke)}
 .nb .nb-item[aria-current=true]{box-shadow:inset 3px 0 var(--accent)}
 .nb-item :is(strong,small,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nb-item strong{font-size:15px}.nb-item small,.nb small{font-size:11px;color:var(--muted)}
-.nb-item span{margin:6px 0 9px;color:var(--muted);font-size:13px}
-.nb-head{padding:12px 18px 10px}
-.nb-head .nb-row{justify-content:flex-end}
-.nb-head .nb-status{margin-right:auto}
-.nb .nb-head input{border:0;background:transparent;font-size:clamp(20px,2vw,30px);font-weight:750;padding:6px 0;letter-spacing:-.5px}
-.nb .nb-tools,.nb .nb-bar{border-block:1px solid var(--stroke);padding:6px 12px;gap:2px}
+.nb .nb-item span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.4}
+.nb .nb-item small{margin-bottom:6px}
+.nb-work>:not(.nb-body){flex:none}
+.nb .nb-head{padding:10px 14px 5px}
+.nb .nb-head .nb-row{flex-wrap:nowrap;gap:5px}
+.nb .nb-head button{flex:none}
+.nb .nb-head #nb-title{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;border:0;background:transparent;font-size:clamp(18px,2.4cqw,24px);font-weight:720;padding:5px 9px;letter-spacing:-.45px}
+.nb .nb-tools,.nb .nb-bar{border-bottom:1px solid var(--stroke);padding:5px 14px 8px;gap:2px}
 .nb .nb-tools button{min-width:34px;font-size:16px}
 .nb .nb-tools select{max-width:108px;background:var(--tint)}
 .nb .nb-tools i{height:20px;width:1px;background:var(--stroke);margin:0 5px}
@@ -517,22 +525,22 @@ html[data-tone=night] body.notes-page .topbar>div:first-child{min-height:0;backg
 .nb .nb-bar input{flex:1 1 110px}
 .nb .nb-bar a{color:var(--accent);text-decoration:underline}
 .nb [hidden]{display:none!important}
-.nb .nb-body{padding:20px 24px 90px;overflow:auto;overflow-wrap:anywhere;outline:0;flex:1;line-height:1.65;font-size:16px;white-space:pre-wrap;caret-color:var(--accent)}
+.nb .nb-body{padding:18px clamp(22px,5cqw,72px) 120px;overflow-wrap:anywhere;outline:0;line-height:1.65;font-size:16px;white-space:pre-wrap;caret-color:var(--accent)}
 .nb .nb-body:empty:before{content:attr(data-placeholder);pointer-events:none}
 .nb-body :is(ul,ol){margin:5px 0;padding-left:26px}
 .nb-body a{color:var(--accent);text-decoration:underline;cursor:pointer}
 .nb-body input[type=checkbox]{width:18px;height:18px;margin:0 7px 0 1px;vertical-align:middle;cursor:pointer;accent-color:var(--green)}
 .nb .nb-body font[size="1"]{font-size:12px}.nb .nb-body font[size="2"]{font-size:14px}.nb .nb-body font[size="3"]{font-size:16px}.nb .nb-body font[size="4"]{font-size:20px}.nb .nb-body font[size="5"]{font-size:24px}.nb .nb-body font[size="6"]{font-size:32px}
 .nb .nb-empty{padding:22px 8px;text-align:center;color:var(--muted);font-size:14px}
-.nb .nb-foot{padding:9px 16px;border-top:1px solid var(--stroke);justify-content:space-between}
+.nb .nb-foot{padding:7px 16px;border-top:1px solid var(--stroke);flex-wrap:nowrap;gap:12px}
+.nb-foot small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.nb-foot .nb-status{color:var(--muted);font-size:11px;flex:none}
+.nb-foot small:last-child{margin-left:auto}
 .nb .nb-warn{color:var(--red)}
 ::highlight(note-results){background:#ffe494;color:#32220a}
 /* Expand only inside the current tab, including a split browser pane. */
-html.nb-full,html.nb-full body{overflow:hidden}
-html.nb-full body.notes-page :is(.side,.topbar,.mobile-nav){display:none!important}
-html.nb-full body.notes-page #shell .main{margin:0;padding:0;max-width:none}
-html.nb-full body.notes-page .nb{height:100vh;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-html.nb-full[data-tone=night] .nb{--paper:#1e191b}
+html.nb-full body.notes-page :is(.side,.mobile-nav){display:none!important}
+html.nb-full body.notes-page #shell .main{margin-left:0}
 .nb .nb-view{color:var(--accent);font-weight:600}
 .nb .nb-view svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .nb .nb-view[aria-expanded=true],.nb .nb-view[aria-pressed=true]{background:var(--tint)}
@@ -543,18 +551,18 @@ html.nb-full[data-tone=night] .nb{--paper:#1e191b}
  .nb.nb-collapsed{grid-template-columns:minmax(0,1fr)}
  .nb.nb-collapsed .nb-side{display:none}
 }
-@container(max-width:565px){
- .nb .nb-view .nb-screen-label{display:none}
+@container(max-width:830px){
+ .nb .nb-head .nb-screen-label{display:none}
 }
-@container(max-width:410px){
- .nb .nb-head .nb-row{gap:3px}
+@container(max-width:660px){
+ .nb .nb-head .nb-search-label,.nb .nb-head [data-nb=sidebar] span{display:none}
  .nb .nb-head button{padding:5px;min-width:32px}
- .nb .nb-head .nb-search-label{display:none}
- .nb .nb-head .nb-status{font-size:10px}
+ .nb .nb-head .nb-row{gap:2px}
+ .nb .nb-head #nb-title{padding-inline:6px}
 }
-@container(max-width:330px){
- .nb .nb-head .nb-status{order:1;flex-basis:100%;margin-left:5px}
- .nb .nb-head [data-nb=sidebar]{margin-right:auto}
+@container(max-width:470px){
+ .nb .nb-foot{padding:6px 10px}
+ .nb .nb-foot small:first-child{display:none}
 }
 @media(max-width:840px){
  .nb .nb-side-actions{display:flex;gap:4px;align-items:center}
@@ -566,20 +574,26 @@ html.nb-full[data-tone=night] .nb{--paper:#1e191b}
 }
 ::highlight(note-current){background:#ff9a4c;color:#1c1008}
 @media(max-width:840px){
- .notes-page .main{padding:10px 10px 82px}
- .notes-page .topbar{margin-bottom:9px}
- .notes-page .topbar :is(.subheading,h1){display:none}
- .notes-page .topbar{display:none}
- .nb{display:flex;flex-direction:column;height:calc(100dvh - 99px - env(safe-area-inset-bottom));min-height:340px}
+ .nb{display:flex;flex-direction:column}
+ .nb-side>.nb-row>strong{font-size:16px}
  .nb .nb-side,.nb .nb-work{flex:1}
  .nb:not(.nb-detail) .nb-work,.nb.nb-detail .nb-side{display:none}
- .nb .nb-head{padding:7px 10px}
+ .nb .nb-head{padding:6px 8px 2px}
  .nb .nb-tools,.nb .nb-bar{padding:5px;gap:2px}
  .nb .nb-tools i{display:none}
  .nb .nb-tools button{padding:5px;min-width:32px}
- .nb .nb-body{padding:15px 14px 90px}
+ .nb .nb-body{padding:16px clamp(16px,5vw,32px) 110px}
  .nb .nb-bar input,.nb-side input{font-size:16px!important}
  .nb .nb-status{font-size:10px}
+}
+@media(max-width:760px){
+ html:not(.nb-full) .nb{padding-bottom:0}
+}
+@media(max-height:480px){
+ .nb .nb-tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+ .nb .nb-tools>*{flex-shrink:0}
+ .nb .nb-head{padding-block:3px}
+ .nb .nb-foot{padding-block:3px}
 }
 @media(max-width:760px){.mobile-nav button{min-width:0;padding-inline:1px;font-size:clamp(8px,2.4vw,10px)}}
 </style>
@@ -1866,10 +1880,10 @@ function renderNotebook(){
  return '<section class="nb'+(notebook.detail?' nb-detail':'')+'" aria-label="Agenda">'+
  '<aside class="nb-side" id="nb-side"><div class="nb-row"><strong>Mis notas <small id="nb-count"></small></strong><div class="nb-side-actions"><button type="button" data-nb="sidebar" class="nb-view" aria-controls="nb-side">‹ Nota</button>'+fullButton+'</div><button class="nb-primary" data-nb="new">＋ Nueva nota</button></div>'+
  '<input type="search" id="nb-query" aria-label="Buscar en todas las notas" placeholder="Buscar en todas las notas…"><div class="nb-list"></div></aside>'+
- '<article class="nb-work"><div class="nb-head"><div class="nb-row">'+panelButton+'<small class="nb-status" role="status"></small>'+
+ '<article class="nb-work"><div class="nb-head"><div class="nb-row">'+panelButton+'<input id="nb-title" placeholder="Título de la nota" maxlength="200" aria-label="Título de la nota">'+
  tool('find','Buscar en esta nota','<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span class="nb-search-label">Buscar</span>')+
  tool('pin','Fijar nota','☆')+tool('delete','Eliminar nota',ic('trash',16))+fullButton+'</div>'+
- '<input id="nb-title" placeholder="Título de la nota" maxlength="200" aria-label="Título de la nota"></div>'+
+ '</div>'+
  '<div class="nb-tools nb-row" role="toolbar" aria-label="Formato">'+
  '<select aria-label="Tamaño de letra" title="Tamaño de letra" id="nb-size">'+[12,14,16,20,24,32].map((n,i)=>'<option value="'+(i+1)+'" '+(n===16?'selected':'')+'>'+n+' px</option>').join('')+'</select>'+
  tool('bold','Negrita','<b>B</b>')+tool('italic','Cursiva','<em>I</em>')+tool('underline','Subrayado','<u>U</u>')+tool('strikeThrough','Tachado','<s>S</s>')+'<i></i>'+
@@ -1879,7 +1893,7 @@ function renderNotebook(){
  '<div class="nb-bar nb-row" id="nb-find" hidden><input type="search" aria-label="Buscar en esta nota" placeholder="Buscar en esta nota…"><small aria-live="polite"></small>'+tool('prev','Coincidencia anterior','↑')+tool('next','Coincidencia siguiente','↓')+tool('close','Cerrar búsqueda','×')+'</div>'+
  '<form class="nb-bar nb-row" id="nb-link" hidden><input aria-label="Texto del enlace" placeholder="Texto"><input aria-label="Dirección del enlace" placeholder="https://…" inputmode="url" required><button class="nb-primary">Aplicar</button><a class="nb-go" target="_blank" rel="noopener noreferrer">Abrir ↗</a>'+tool('unlink','Quitar enlace','Quitar')+tool('close','Cerrar enlace','×')+'</form>'+
  '<div class="nb-body" role="textbox" aria-label="Contenido de la nota" aria-multiline="true" data-placeholder="Escribe aquí…" contenteditable="true" spellcheck="true"></div>'+
- '<div class="nb-foot nb-row"><small></small><small></small></div></article></section>';
+ '<div class="nb-foot nb-row"><small></small><span class="nb-status" role="status"></span><small></small></div></article></section>';
 }
 function mountNotebook(){
  const host=document.querySelector('#content .nb'),$=sel=>host.querySelector(sel);
@@ -1900,7 +1914,7 @@ function mountNotebook(){
  function showList(){
   const q=norm(query.value.trim()),rows=ordered().filter(n=>!q||norm([n.title,preview(n)].join(' ')).includes(q));
   $('#nb-count').textContent=q?rows.length+' / '+notes.length:notes.length;
-  list.innerHTML=rows.map(n=>'<button class="nb-item" data-note="'+E(n.id)+'" aria-current="'+(current===n)+'"><strong>'+(n.pinned?'★  ':'')+E(n.title||'Sin título')+'</strong><span>'+E(preview(n).slice(0,100)||'Nota vacía')+'</span><small>'+E(when(n))+'</small></button>').join('')||'<div class="nb-empty">'+(q?'Sin coincidencias':'Crea tu primera nota')+'</div>';
+  list.innerHTML=rows.map(n=>'<button class="nb-item" data-note="'+E(n.id)+'" aria-current="'+(current===n)+'"><small>'+E(when(n))+'</small><strong>'+(n.pinned?'★  ':'')+E(n.title||'Sin título')+'</strong><span>'+E(preview(n).slice(0,150)||'Nota vacía')+'</span></button>').join('')||'<div class="nb-empty">'+(q?'Sin coincidencias':'Crea tu primera nota')+'</div>';
  }
  function info(){
   del.disabled=pin.disabled=!current;
