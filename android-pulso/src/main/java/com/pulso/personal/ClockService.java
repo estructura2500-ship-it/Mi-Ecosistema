@@ -15,6 +15,77 @@ import org.json.*;
 import java.util.Locale;
 
 public class ClockService extends Service{
+ // Keep a single overlay window when the theme changes, even during an alarm.
+ int sky=-1;
+ TextView grip;
+ int currentSky(){
+  JSONObject state=MainActivity.state;
+  String mode=state==null?"auto":state.optString("skyMode","auto");
+  if("night".equals(mode))return 2;
+  if("afternoon".equals(mode))return 1;
+  if("morning".equals(mode))return 0;
+  int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+  return hour>=7&&hour<14?0:hour>=14&&hour<20?1:2;
+ }
+ int color(int base){
+  if(sky<=0)return base;
+  boolean night=sky==2;
+  switch(base){
+   case PulsoSkin.BG:return night?0xff120f11:0xff142846;
+   case PulsoSkin.PANEL:return night?0xff261f23:0xff243d60;
+   case PulsoSkin.PANEL2:return night?0xff392b2b:0xff344d75;
+   case PulsoSkin.PANEL3:return night?0xff1b171a:0xff1b3152;
+   case PulsoSkin.STROKE:return night?0xff745b52:0xff647da1;
+   case PulsoSkin.TEXT:return night?0xfffff4e4:0xfff4f8ff;
+   case PulsoSkin.MUTED:return night?0xffdcc5bb:0xffc6dbf5;
+   case PulsoSkin.BLUE:return night?0xffffce98:0xffffd69b;
+   case PulsoSkin.BLUE_SURFACE:return night?0xff553a2e:0xff574156;
+   case PulsoSkin.BLUE_STROKE:return night?0xff9e775d:0xffba8b87;
+   case PulsoSkin.GREEN:return night?0xff96e1be:0xff90f1dd;
+   case PulsoSkin.GREEN_SURFACE:case 0xffc8f3e8:return night?0xff213a35:0xff224852;
+   case PulsoSkin.GREEN_STROKE:return night?0xff537f72:0xff558c90;
+   case PulsoSkin.RED:return night?0xffffa7ac:0xffffb9c0;
+   case PulsoSkin.RED_SURFACE:return night?0xff512932:0xff593044;
+   case PulsoSkin.RED_STROKE:return 0xffb76b7e;
+   case 0xff785509:return color(PulsoSkin.BLUE);
+   case 0xff183957:return color(PulsoSkin.TEXT);
+   case 0xff116853:return color(PulsoSkin.GREEN);
+   case 0xff1573a5:return color(PulsoSkin.BLUE);
+   case 0xfffff3bf:return color(PulsoSkin.PANEL2);
+   case 0xffe8d48b:return color(PulsoSkin.STROKE);
+   default:return base;
+  }
+ }
+ Button themedButton(String caption,int size,int ink,int surface,int edge){
+  Button b=PulsoSkin.button(this,caption,size,color(ink),color(surface),color(edge));
+  b.setTag(new int[]{ink,surface,edge});
+  return b;
+ }
+ void recolor(View view){
+  if(view instanceof Button&&view.getTag() instanceof int[]){
+   int[] role=(int[])view.getTag();int fill=color(role[1]);
+   ((Button)view).setTextColor(color(role[0]));
+   view.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x337ba7ff),PulsoSkin.card(this,fill,fill,color(role[2]),12),null));
+  }else if(view instanceof TextView&&view.getTag() instanceof Integer){
+   ((TextView)view).setTextColor(color((Integer)view.getTag()));
+  }else if(view instanceof ViewGroup){
+   ViewGroup group=(ViewGroup)view;
+   for(int i=0;i<group.getChildCount();i++)recolor(group.getChildAt(i));
+  }
+ }
+ void refreshSky(){
+  int next=currentSky();if(sky==next)return;
+  sky=next;structure="";
+  recolor(panel);
+  panel.setBackground(PulsoSkin.card(this,color(PulsoSkin.PANEL),color(PulsoSkin.BG),color(PulsoSkin.BLUE_STROKE),20));
+  timerRow.setBackground(PulsoSkin.card(this,color(PulsoSkin.PANEL2),color(PulsoSkin.PANEL3),color(PulsoSkin.BLUE_STROKE),15));
+  watchRow.setBackground(PulsoSkin.card(this,color(0xffc8f3e8),color(PulsoSkin.PANEL3),color(PulsoSkin.GREEN_STROKE),15));
+  details.setBackground(PulsoSkin.card(this,color(0xffffffff),color(0xfffff3bf),color(0xffe8d48b),19));
+  grip.setTextColor(color(PulsoSkin.TEXT));
+  timerValue.setTextColor(color(PulsoSkin.TEXT));watchValue.setTextColor(color(PulsoSkin.TEXT));
+  timerMode.setTextColor(color(PulsoSkin.BLUE));watchMode.setTextColor(color(PulsoSkin.GREEN));
+ }
+
  static boolean running=false;
  WindowManager wm;WindowManager.LayoutParams lp;LinearLayout panel;
  Handler handler=new Handler(Looper.getMainLooper());
@@ -44,7 +115,7 @@ public class ClockService extends Service{
   panel.setBackground(PulsoSkin.card(this,PulsoSkin.PANEL,PulsoSkin.BG,PulsoSkin.BLUE_STROKE,20));
   panel.setElevation(dp(12));
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-  TextView grip=PulsoSkin.label(this,"⠿  PULSO",13,PulsoSkin.TEXT);
+  grip=PulsoSkin.label(this,"⠿  PULSO",13,PulsoSkin.TEXT);
   grip.setGravity(Gravity.CENTER_VERTICAL);grip.setPadding(dp(7),0,0,0);
   grip.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));grip.setLetterSpacing(.1f);
   grip.setMinHeight(dp(48));grip.setContentDescription("PULSO · arrastra para mover los relojes");
@@ -111,6 +182,7 @@ public class ClockService extends Service{
   panel.addView(micro,new LinearLayout.LayoutParams(-1,-2));
   fold=option("Reducir a Micro",()->resize(3));full.addView(fold,1);
   resize(prefs.getInt("size",1));
+  refreshSky();
   try{wm.addView(panel,lp);}catch(Exception e){stopSelf();return;}handler.post(tick);
  }
  SharedPreferences prefs;
@@ -120,7 +192,7 @@ public class ClockService extends Service{
  boolean ringing;
  Runnable timeout=()->quiet();
  Button option(String title,Runnable callback){
-  Button b=PulsoSkin.button(this,title,13,PulsoSkin.TEXT,PulsoSkin.PANEL2,PulsoSkin.BLUE_STROKE);
+  Button b=themedButton(title,13,PulsoSkin.TEXT,PulsoSkin.PANEL2,PulsoSkin.BLUE_STROKE);
   b.setMinHeight(dp(44));b.setOnClickListener(v->callback.run());return b;
  }
  LinearLayout full;
@@ -225,9 +297,9 @@ public class ClockService extends Service{
   if(panel.isAttachedToWindow())wm.updateViewLayout(panel,lp);
  }
  LinearLayout.LayoutParams spaced(){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);return p;}
- TextView label(String text,int size){return PulsoSkin.label(this,text,size,PulsoSkin.MUTED);}
+ TextView label(String text,int size){TextView v=PulsoSkin.label(this,text,size,color(PulsoSkin.MUTED));v.setTag(PulsoSkin.MUTED);return v;}
  Button control(String icon,String description,int tint,int fill,int stroke,Runnable action){
-  Button b=PulsoSkin.button(this,icon,17,tint,fill,stroke);
+  Button b=themedButton(icon,17,tint,fill,stroke);
   b.setContentDescription(description);b.setTooltipText(description);b.setOnClickListener(v->action.run());return b;
  }
  void topAction(LinearLayout row,Button b){
@@ -298,12 +370,13 @@ public class ClockService extends Service{
  }
  void paint(){
   if(panel==null)return;
+  refreshSky();
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
   monitor(t);
   if(micro.getVisibility()==View.VISIBLE){
    String time=t==null?"":fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t)));
    if(w!=null)time+=(t==null?"":"\n")+fmt(elapsed(w));
-   micro.setTextColor(ringing?PulsoSkin.RED:t!=null?PulsoSkin.BLUE:PulsoSkin.GREEN);
+   micro.setTextColor(color(ringing?PulsoSkin.RED:t!=null?PulsoSkin.BLUE:PulsoSkin.GREEN));
    micro.setText(ringing?"■ Detener":time.isEmpty()?"PULSO":time);
    micro.setContentDescription(ringing?"Detener alarma":time+" · Toca para ver controles o arrastra para mover");
   }
@@ -315,18 +388,18 @@ public class ClockService extends Service{
   if(!signature.equals(structure)){structure=signature;
    String taskKey=task==null?"":task.optString("date")+":"+task.optString("id");
    int oldY=stepScroll!=null&&stepsFor.equals(taskKey)?stepScroll.getScrollY():0;
-   stepsFor=taskKey;stepScroll=null;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,"☀  OBJETIVO",11,0xff785509);h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),13,0xff183957);objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
+   stepsFor=taskKey;stepScroll=null;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,(sky==2?"☾":sky==1?"◒":"☀")+"  OBJETIVO",11,color(0xff785509));h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),13,color(0xff183957));objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
    ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");int total=arr==null?0:arr.length(),completed=0;
    for(int i=0;i<total;i++)if(arr.optJSONObject(i)!=null&&arr.optJSONObject(i).optBoolean("done"))completed++;
-   details.addView(PulsoSkin.label(this,total==0?"Sin pasos":"PASOS   "+completed+" / "+total,12,0xff116853),spaced());
-   if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(0xff183957);box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(0xff1573a5));box.setChecked(step.optBoolean("done"));
-   if(box.isChecked()){box.setTextColor(0xff116853);box.setPaintFlags(box.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);}
+   details.addView(PulsoSkin.label(this,total==0?"Sin pasos":"PASOS   "+completed+" / "+total,12,color(0xff116853)),spaced());
+   if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject step=arr.optJSONObject(i);if(step==null)continue;CheckBox box=new CheckBox(this);box.setText(step.optString("text"));box.setTextColor(color(0xff183957));box.setTextSize(12);box.setMinHeight(dp(48));box.setButtonTintList(ColorStateList.valueOf(color(0xff1573a5)));box.setChecked(step.optBoolean("done"));
+   if(box.isChecked()){box.setTextColor(color(0xff116853));box.setPaintFlags(box.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);}
    box.setEnabled(fresh());box.setOnCheckedChangeListener((v,done)->{MainActivity a=MainActivity.current.get();if(a==null||!a.step(task,step,done)){structure="";paint();}else {v.setEnabled(false);handler.postDelayed(()->{if(v.isAttachedToWindow()&&!v.isEnabled()){structure="";paint();Toast.makeText(this,"No se confirmó el paso. Revisa PULSO.",Toast.LENGTH_SHORT).show();}},3500);}});steps.addView(box);}
    if(total>0){
     stepScroll=scroll;scroll.setVerticalScrollBarEnabled(true);scroll.setScrollbarFadingEnabled(false);
     details.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(160),dp(52)*total)));
     scroll.post(()->scroll.scrollTo(0,oldY));
-   }Button edit=PulsoSkin.button(this,"Editar en PULSO",12,PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE);edit.setOnClickListener(v->open("open-task","timer"));details.addView(edit,spaced());
+   }Button edit=themedButton("Editar en PULSO",12,PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE);edit.setOnClickListener(v->open("open-task","timer"));details.addView(edit,spaced());
   }}
  }
  Runnable tick=new Runnable(){public void run(){paint();handler.postDelayed(this,500);}};
