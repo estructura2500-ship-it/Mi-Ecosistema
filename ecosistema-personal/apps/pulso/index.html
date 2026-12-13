@@ -767,6 +767,25 @@ body.memory-page .main{padding-top:clamp(15px,3vh,32px)}
 #plan-ringing strong{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
 #plan-ringing button{flex:none}
 </style>
+<style>
+.sound-card{margin-bottom:16px}
+.sound-card h2{display:flex;align-items:center;gap:9px;margin-top:0}
+.sound-settings{display:grid;gap:15px;min-width:0}
+.sound-settings label{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:13px;font-weight:600}
+.sound-settings select{width:100%;min-width:0;max-width:100%;font-size:14px;height:40px;padding:0 10px;border:1px solid var(--stroke2);border-radius:10px;background:var(--panel2);color:var(--text)}
+.sound-settings output{float:right;color:var(--text);font-variant-numeric:tabular-nums}
+.sound-settings [type=range]{height:40px;width:100%;padding:0;margin:0;cursor:pointer;accent-color:var(--blue);min-width:0}
+.sound-settings small{font-size:12px;line-height:1.5;color:var(--muted)}
+.sound-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,33%);align-items:end;gap:18px}
+.sound-pair .btn{min-height:40px;justify-content:center}
+.sound-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sound-file span{flex:1;min-width:56px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px}
+.sound-file input[hidden]{display:none!important}
+.sound-details{border-block:1px solid var(--stroke);padding-block:12px;margin-top:12px}
+.sound-details summary{color:var(--text);cursor:pointer;font-weight:650;font-size:14px}
+.sound-details .sound-settings{padding-top:16px}
+@media(max-width:520px){.sound-pair{grid-template-columns:minmax(0,1fr);gap:10px}.sound-settings{gap:12px}}
+</style>
 </head>
 <body class="pulso-auth-loading">
 <div id="pulso-auth-loading" role="status"><strong>PULSO</strong><p>Comprobando tu sesión privada…</p><button type="button" onclick="location.reload()">Volver a cargar</button></div>
@@ -1566,7 +1585,17 @@ function extendPulsoTimer(minutes){
 }
 function checkMiniTimerAlert(){
  const t=db.timer;
- if(!t||!t.running||!t.goalSeconds||t.goalAlerted||timerElapsed()<t.goalSeconds)return;
+ if(!t||!t.running||!t.goalSeconds||timerElapsed()<t.goalSeconds||!alarmAccess())return;
+ if(webSounds()){
+  // Another device can have marked this session complete before this tab's tick.
+  // Claim the sound per browser, without writing a stale snapshot over a newer timer.
+  const key=timerSoundKey(t);
+  if(lastTimerCheck===key)return;
+  lastTimerCheck=key;
+  if(num(t.elapsed)<t.goalSeconds&&timerElapsed()-t.goalSeconds<120)ringFinishedTimer(t);
+  return;
+ }
+ if(t.goalAlerted)return;
  t.goalAlerted=true;
  save();publishPulsoMiniState();
  toast('⏰ Tiempo cumplido en '+t.title+'. Puedes continuar o guardar la sesión.');
@@ -1694,7 +1723,7 @@ function renderMobileClocks(){
  const btn=(action,label,klass='')=>'<button type="button" class="btn small '+klass+'" data-clock-action="'+action+'">'+label+'</button>';
  const timer=t?'<div class="clock-head"><span class="clock-label">Temporizador de actividad</span><span class="pill">'+(t.running?'En marcha':'Pausado')+'</span></div><div class="clock-number" id="mobile-clock-timer">'+clockFmt(miniTimerRemaining())+'</div><div class="clock-title">'+E(t.title)+'</div><div class="clock-label" id="mobile-clock-elapsed">Transcurrido '+clockFmt(timerElapsed())+'</div><div class="clock-actions">'+btn(t.running?'pause-timer':'resume-timer',t.running?'Pausar':'Continuar')+btn('save-timer','Guardar','primary')+btn('release-timer','Guardar y liberar')+btn('extend-timer','+1 min')+btn('reset-timer','Reiniciar')+btn('discard-timer','Descartar')+'</div>':'<div class="clock-head"><span class="clock-label">Temporizador de actividad</span><span class="pill">Sin iniciar</span></div><div class="clock-number">00:00:00</div><select id="mobile-clock-task" aria-label="Seleccionar tarea"><option value="">Sesión libre · 15 min</option>'+tasks.map(x=>'<option value="'+E(x.id)+'">'+E(x.title)+(x.estimate?' · '+num(x.estimate)+' min':'')+'</option>').join('')+'</select><div class="clock-actions">'+btn('start-timer','Iniciar temporizador','primary')+'</div>';
  const stopwatch=w?'<div class="clock-head"><span class="clock-label">Cronómetro general</span><span class="pill">'+(w.running?'En marcha':'Pausado')+'</span></div><div class="clock-number" id="mobile-clock-stopwatch">'+clockFmt(generalStopwatchElapsed())+'</div><div class="clock-label">Tiempo transcurrido · independiente</div><div class="clock-actions">'+btn(w.running?'pause-stopwatch':'resume-stopwatch',w.running?'Pausar':'Continuar')+btn('save-stopwatch','Guardar','primary')+btn('release-stopwatch','Guardar y liberar')+btn('reset-stopwatch','Reiniciar')+btn('discard-stopwatch','Descartar')+'</div>':'<div class="clock-head"><span class="clock-label">Cronómetro general</span><span class="pill">Sin iniciar</span></div><div class="clock-number">00:00:00</div><div class="clock-label">Independiente de tus tareas</div><div class="clock-actions">'+btn('start-stopwatch','Iniciar cronómetro','primary')+'</div>';
- return '<div class="pulso-mobile-clocks"><section class="clock-tile">'+timer+'</section><section class="clock-tile general">'+stopwatch+'</section><div class="clock-footer"><button type="button" class="btn small" data-page="plan">Ver plan</button><button type="button" class="btn small" data-action="pulsoAccount">☁ Mi cuenta</button>'+btn('install','Instalar app')+'</div><p class="tagline">Los relojes utilizan tus registros de PULSO. Con la misma cuenta, los cambios se sincronizan cuando hay conexión. En segundo plano el tiempo se calcula al volver; la web no puede flotar sobre otras apps del teléfono.</p></div>';
+ return soundSection()+'<div class="pulso-mobile-clocks"><section class="clock-tile">'+timer+'</section><section class="clock-tile general">'+stopwatch+'</section><div class="clock-footer"><button type="button" class="btn small" data-page="plan">Ver plan</button><button type="button" class="btn small" data-action="pulsoAccount">☁ Mi cuenta</button>'+btn('install','Instalar app')+'</div><p class="tagline">Los relojes utilizan tus registros de PULSO. Con la misma cuenta, los cambios se sincronizan cuando hay conexión. En segundo plano el tiempo se calcula al volver; la web no puede flotar sobre otras apps del teléfono.</p></div>';
 }
 function updateMobileClocks(){
  if(ui.page!=='relojes')return;
@@ -1949,7 +1978,7 @@ function renderAreas(){let date=ui.date,monday=weekStart(date),end=datePlus(mond
 function renderTime(){let s=sessionsIn(ui.timeScope,ui.date),useful=sumSec(s),extra=s.reduce((n,x)=>n+num(x.nonProductiveSeconds),0),byArea=areaTotals(s),obj={};s.forEach(x=>{let k=x.objective||'Sin objetivo específico';obj[k]=(obj[k]||0)+num(x.seconds)});let list=s.slice().sort((a,b)=>(b.date+' '+(b.createdAt||'')).localeCompare(a.date+' '+(a.createdAt||'')));return '<div class="grid three"><div class="card stat"><div class="label">Tiempo productivo</div><strong>'+dur(useful)+'</strong><small>Este sí cuenta para las metas y XP</small></div><div class="card stat redish"><div class="label">Tiempo adicional no productivo</div><strong>'+dur(extra)+'</strong><small>Solo cuando lo identificas y registras</small></div><div class="card stat"><div class="label">Tiempo invertido total</div><strong>'+dur(useful+extra)+'</strong><small>'+s.length+' registros en el período</small></div></div>'+h2('Análisis por tema y objetivo','El tiempo no productivo se guarda, pero no se suma a las metas.','<div class="row"><select class="btn" id="time-scope">'+[['day','Día'],['week','Semana'],['month','Mes']].map(([k,l])=>'<option value="'+k+'" '+(ui.timeScope===k?'selected':'')+'>'+l+'</option>').join('')+'</select><button class="btn primary small" data-action="newSession">'+ic('plus')+' Añadir sesión</button></div>')+'<div class="grid two"><div class="card"><h3 class="mini-panel-title">Productivo por área</h3>'+barsFromEntries(byArea,db.areas.length)+'</div><div class="card"><h3 class="mini-panel-title">Productivo por objetivo</h3>'+barsFromEntries(Object.entries(obj).sort((a,b)=>b[1]-a[1]),15)+'</div></div>'+h2('Historial completo','Incluye ambas clases de minutos.','<button class="btn small" data-action="exportCSV">Exportar CSV</button>')+'<div class="card">'+(list.length?list.map(s=>'<div class="log-row"><div class="when">'+E(fmtShort(s.date))+'<small>'+(s.startTime?E(s.startTime)+' · ':'')+E(s.kind==='timer'?'Cronómetro':'Manual')+'</small></div><div><strong>'+E(s.area||'Sin área')+'</strong></div><div><strong>'+E(s.title||s.objective||'Registro')+'</strong><small>'+E(s.note||s.objective||'')+'</small></div><div><strong>'+dur(s.seconds)+'</strong>'+(s.nonProductiveSeconds?'<small>+'+dur(s.nonProductiveSeconds)+' extra</small>':'')+'</div><button class="delete" title="Eliminar registro" data-action="deleteSession" data-id="'+s.id+'">'+ic('trash')+'</button></div>').join(''):'<div class="empty-panel">Todavía no has registrado sesiones.</div>')+'</div>'}
 function renderRewards(){let earned=xp(),spent=rewardSpent(),balance=rewardBalance();return '<section class="card"><div class="eyebrow">RECOMPENSAS · GAMIFICACIÓN</div><h2>Acumula puntos. Elige tus premios.</h2><div class="summary-metrics">'+weekChart('XP ganados',earned,'XP','Acciones y sesiones productivas')+weekChart('XP gastados',spent,'XP','Premios canjeados')+weekChart('XP disponibles',balance,'XP','Saldo para canjear')+weekChart('Nivel',lvl().level,'','Cada 250 XP subes un nivel')+'</div><p class="tagline">Ganas 10 XP por tarea terminada, 5 XP por hábito cumplido y 2 XP por cada 10 minutos productivos (acumulados). El tiempo extra no productivo no genera XP.</p></section>'+h2('Mis premios','Puedes crear premios personalizados con nombre, coste y descripción.','<button class="btn primary small" data-action="newReward">'+ic('plus')+' Crear premio</button>')+'<div class="reward-list">'+(db.rewards.length?db.rewards.map(r=>'<div class="reward-item"><div class="eyebrow">RECOMPENSA</div><h3>'+E(r.name)+'</h3><p>'+E(r.description||'Tu premio personalizado')+'</p><div class="row"><strong class="reward-cost">'+num(r.cost)+' XP</strong><div class="row"><button class="btn small" data-action="editReward" data-id="'+r.id+'">Editar</button><button class="btn primary small" data-action="claimReward" data-id="'+r.id+'" '+(balance<num(r.cost)?'disabled':'')+'>Canjear</button></div></div></div>').join(''):'<div class="empty-day">Crea tu primera recompensa.</div>')+'</div>'+h2('Premios canjeados','Historial de lo que ya te has dado.')+'<div class="card">'+(db.claims.length?db.claims.slice().reverse().map(c=>'<div class="next-task"><div class="info"><strong>'+E(c.name)+'</strong><small>'+E(c.date)+'</small></div><span class="pill redpill">−'+num(c.cost)+' XP</span></div>').join(''):'<div class="tagline">Todavía no hay premios canjeados.</div>')+'</div>'}
 function rewardModal(id=null){let r=db.rewards.find(r=>r.id===id);modal(modalHead(r?'Editar premio':'Nuevo premio')+'<form id="reward-form"><input type="hidden" name="id" value="'+E(r?.id||'')+'"><div class="field"><label>Premio</label><input name="name" maxlength="100" required value="'+E(r?.name||'')+'" placeholder="Ej. Una salida especial"></div><div class="field"><label>Coste (XP)</label><input type="number" name="cost" required min="1" step="1" value="'+num(r?.cost,100)+'"></div><div class="field"><label>Descripción opcional</label><textarea name="description">'+E(r?.description||'')+'</textarea></div><div class="modal-actions">'+(r?'<button type="button" class="btn danger" data-action="deleteReward" data-id="'+r.id+'">Eliminar premio</button>':'')+'<button type="button" class="btn" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form>')}
-function renderDatos(){return '<div class="grid two"><section class="card"><h2>Aspecto de PULSO</h2><p class="tagline">El modo automático sigue la hora local de tu dispositivo.</p><div class="theme-picker">'+[['auto','Automático'],['morning','Mañana'],['afternoon','Tarde'],['night','Noche']].map(([key,label])=>'<button class="btn '+(skyMode()===key?'primary':'')+'" data-action="setTheme" data-mode="'+key+'" aria-pressed="'+(skyMode()===key)+'">'+label+'</button>').join('')+'</div><p class="tagline">Mañana desde las 7 a. m. · Tarde desde las 2 p. m. · Noche desde las 8 p. m.</p><div class="divider"></div><h3>Tu jornada</h3><p class="tagline">08:00–23:00 = 15 horas disponibles. 23:00–00:00 = desconexión. 00:00–08:00 = sueño.</p></section><section class="card"><h2>Datos y respaldos</h2><p class="tagline">Todo funciona en este navegador sin conexión. Usa respaldos antes de cambiar de computador, archivo o navegador.</p><div class="row"><button class="btn primary" data-action="exportJSON">'+ic('download')+' Exportar JSON</button><button class="btn" data-action="importJSON">Restaurar respaldo</button><button class="btn" data-action="exportCSV">Exportar tiempos CSV</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="tagline">'+db.areas.length+' áreas · '+db.habits.length+' hábitos · '+db.sessions.length+' sesiones · '+db.rewards.length+' premios.</p></section></div>'+h2('Reglas de seguimiento','Métricas simples que respetan tus prioridades.')+'<div class="grid three"><div class="card"><h3>Hábitos</h3><p class="tagline">Importa el porcentaje mensual de días que programaste y efectivamente cumpliste. No medimos rachas.</p></div><div class="card"><h3>Tiempo útil</h3><p class="tagline">Solo las sesiones productivas contribuyen a los objetivos; el tiempo extra es un registro separado.</p></div><div class="card"><h3>Metas y premios</h3><p class="tagline">Mínimo semanal en amarillo, objetivo en verde. Tus XP ganados financian premios configurables.</p></div></div><div class="card" style="margin-top:15px"><button class="btn danger small" data-action="resetData">Borrar todos los datos</button></div>'}
+function renderDatos(){return soundSection()+'<div class="grid two"><section class="card"><h2>Aspecto de PULSO</h2><p class="tagline">El modo automático sigue la hora local de tu dispositivo.</p><div class="theme-picker">'+[['auto','Automático'],['morning','Mañana'],['afternoon','Tarde'],['night','Noche']].map(([key,label])=>'<button class="btn '+(skyMode()===key?'primary':'')+'" data-action="setTheme" data-mode="'+key+'" aria-pressed="'+(skyMode()===key)+'">'+label+'</button>').join('')+'</div><p class="tagline">Mañana desde las 7 a. m. · Tarde desde las 2 p. m. · Noche desde las 8 p. m.</p><div class="divider"></div><h3>Tu jornada</h3><p class="tagline">08:00–23:00 = 15 horas disponibles. 23:00–00:00 = desconexión. 00:00–08:00 = sueño.</p></section><section class="card"><h2>Datos y respaldos</h2><p class="tagline">Todo funciona en este navegador sin conexión. Usa respaldos antes de cambiar de computador, archivo o navegador.</p><div class="row"><button class="btn primary" data-action="exportJSON">'+ic('download')+' Exportar JSON</button><button class="btn" data-action="importJSON">Restaurar respaldo</button><button class="btn" data-action="exportCSV">Exportar tiempos CSV</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="tagline">'+db.areas.length+' áreas · '+db.habits.length+' hábitos · '+db.sessions.length+' sesiones · '+db.rewards.length+' premios.</p></section></div>'+h2('Reglas de seguimiento','Métricas simples que respetan tus prioridades.')+'<div class="grid three"><div class="card"><h3>Hábitos</h3><p class="tagline">Importa el porcentaje mensual de días que programaste y efectivamente cumpliste. No medimos rachas.</p></div><div class="card"><h3>Tiempo útil</h3><p class="tagline">Solo las sesiones productivas contribuyen a los objetivos; el tiempo extra es un registro separado.</p></div><div class="card"><h3>Metas y premios</h3><p class="tagline">Mínimo semanal en amarillo, objetivo en verde. Tus XP ganados financian premios configurables.</p></div></div><div class="card" style="margin-top:15px"><button class="btn danger small" data-action="resetData">Borrar todos los datos</button></div>'}
 // Agenda stores only text, supported formatting and web links in the PULSO snapshot.
 const notebook={id:null,query:'',detail:false,collapsed:false,full:null};
 const noteNarrow=matchMedia('(max-width:840px)');
@@ -2239,7 +2268,7 @@ function mountNotebook(){
 
 function render(){if(notebook.full&&ui.page!=='agenda')leaveNoteScreen();ensureDay(ui.date);makeNav();updateLevel();applyTheme();document.body.classList.toggle('notes-page',ui.page==='agenda');document.body.classList.toggle('memory-page',ui.page==='memoria');if(ui.page!=='memoria'){study.id='';study.shown=false;study.undo=null;}document.body.classList.toggle('pulso-clocks-view',ui.page==='relojes');document.getElementById('main-date').value=ui.date;let names={memoria:['Memoria','Repaso espaciado'],agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Solo lo pendiente: tus pasos de hoy'],plan:['Plan del día','Agenda flexible, con tiempos reales'],habitos:['Hábitos','Tu promedio mensual es más importante que la racha'],tiempo:['Productividad','Tiempo productivo y tiempo extra'],areas:['Áreas y metas','Mínimos, objetivos y 105 horas disponibles'],premios:['Premios','Convierte tu progreso en recompensas'],relojes:['Relojes','Temporizador y cronómetro independientes'],datos:['Configuración','Modo claro, modo oscuro y respaldos']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={memoria:renderMemory,agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,premios:renderRewards,relojes:renderMobileClocks,datos:renderDatos}[ui.page]();if(ui.page==='plan')paintAlarmStatus();if(ui.page==='agenda')mountNotebook();if(ui.page==='areas')applyAreaFilters();updateTimerDock()}
 function exportCSV(){let rows=[['Fecha','Hora inicio','Área','Objetivo','Tarea','Minutos productivos','Minutos extra no productivos','Minutos totales','Tipo','Nota']];db.sessions.forEach(s=>rows.push([s.date,s.startTime||'',s.area||'',s.objective||'',s.title||'',(num(s.seconds)/60).toFixed(2),(num(s.nonProductiveSeconds)/60).toFixed(2),((num(s.seconds)+num(s.nonProductiveSeconds))/60).toFixed(2),s.kind||'',s.note||'']));let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'PULSO_tiempos_'+nowDate()+'.csv')}
-function resetData(){if(!confirm('¿Borrar todos los registros y preferencias de PULSO?'))return;if(!confirm('¿Descargaste un respaldo? Esta acción no se puede deshacer.'))return;db=makeDefault();normalize();applyTheme();save();render();toast('Sistema restablecido')}
+function resetData(){if(!confirm('¿Borrar todos los registros y preferencias de PULSO?'))return;if(!confirm('¿Descargaste un respaldo? Esta acción no se puede deshacer.'))return;stopAudio();localStorage.removeItem(toneKey);localStorage.removeItem(firedKey);soundPrefs=readSound();soundReady=soundFile=null;fileStore('delete').catch(()=>toast('No se pudo quitar el tono local.'));db=makeDefault();normalize();applyTheme();save();render();toast('Sistema restablecido')}
 function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><p class="tagline">Por defecto, todo será productivo. Solo indica minutos no productivos si los identificas durante la sesión.</p><div class="field"><label>Minutos no productivos dentro del tiempo cronometrado (opcional)</label><input name="extra" type="number" min="0" max="'+Math.round(seconds/60*100)/100+'" step="0.01" value="0"></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+(t.startedAt?new Date(t.startedAt).toTimeString().slice(0,5):'')+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
  const form=document.getElementById('timer-end-form');
  form.dataset.stamp=pulsoClockStamp(t);
@@ -2854,7 +2883,7 @@ updateTimerDock=function(){
 };
 
 
-let lastSent=null,nativeAlarm=null,planAudio=null,ringInterval=0,stopAfter=0,planNotification=null,alarmRules=[],ruleDate='',lastPlanCheck=Date.now()-1000;
+let lastSent=null,nativeAlarm=null,planAudio=null,webRinging=false,stopAfter=0,planNotification=null,alarmRules=[],ruleDate='',lastPlanCheck=Date.now()-1000;
 const alarmAccess=()=>window.EcosistemaCloud?.accessAllowed?.()===true;
 const alarmWebView=/; wv\)/i.test(navigator.userAgent);
 const alarmNativeSend=value=>window.prompt('PULSO_PLAN_V1:'+nativeAlarm.token,value);
@@ -2873,7 +2902,7 @@ function paintAlarmStatus(){
  }
  const hint=document.querySelector('[data-plan-warning]');
  if(hint){
-  const show=alarmRules.length&&(missing||(!nativeAlarm&&!sound));
+  const show=(alarmRules.length||db.timer?.running&&webSounds())&&(missing||(!nativeAlarm&&!sound));
   hint.hidden=!show;
   if(show)hint.textContent=missing?'Dar permisos de alarma':alarmWebView?'Actualizar alarmas':'Activar sonido';
  }
@@ -2882,7 +2911,7 @@ function alarmPanel(editId=''){
  const a=standalone().find(v=>v.id===editId);
  const list=standalone().slice().sort((a,b)=>a.time.localeCompare(b.time));
  const pending=planRules().filter(r=>!standalone().some(a=>a.id===r.id)&&dueOn(r,ui.date)).sort((a,b)=>a.time.localeCompare(b.time));
- modal(modalHead('Alarmas')+'<div class="alarm-center"><div data-alarm-status></div>'+
+ modal(modalHead('Alarmas')+'<div class="alarm-center"><div data-alarm-status></div>'+(webSounds()?'<details class="sound-details"><summary>Tono y volumen del temporizador y las alarmas</summary>'+soundControls()+'</details>':'')+
  '<form id="alarm-form"><input type="hidden" name="id" value="'+E(a?.id||'')+'"><div class="alarm-inputs"><div class="field"><label>Nombre</label><input name="title" maxlength="100" placeholder="Ej. Despertar" value="'+E(a?.title||'')+'"></div><div class="field"><label>Hora</label><input name="time" required type="time" value="'+E(a?.time||'')+'"></div></div>'+
  '<div class="alarm-line"><label><input type="checkbox" name="daily" '+(!a||a.daily?'checked':'')+'> Todos los días</label><button class="btn primary small">'+(a?'Guardar cambios':'＋ Crear alarma')+'</button></div><small>Si desmarcas la casilla, sonará una sola vez a la próxima hora indicada.</small></form>'+
  (list.length?'<h3>Mis alarmas</h3>':'')+list.map(a=>{
@@ -2927,7 +2956,7 @@ document.addEventListener('click',async e=>{
  if('alarmNotify' in d){try{await Notification.requestPermission()}catch{}paintAlarmStatus()}
  if('alarmTest' in d){
   await enablePlanSound();
-  if(planAudio?.state==='running')planChime();else toast('Permite el sonido de Pulso en tu navegador.');
+  if(playing?.preview)stopAudio();else if(planAudio?.state==='running')playSound(true);else toast('Permite el sonido de Pulso en tu navegador.');
   paintAlarmStatus();
  }
  if('alarmStop' in d){if(nativeAlarm)alarmNativeSend('dismiss');stopPlanSound();}
@@ -2940,34 +2969,267 @@ async function enablePlanSound(){
   paintAlarmStatus();
  }catch{}
 }
-function planChime(){
- if(!planAudio||planAudio.state!=='running')return;
- [659,880,988].forEach((frequency,i)=>{
-  const start=planAudio.currentTime+i*.25,o=planAudio.createOscillator(),g=planAudio.createGain();
-  o.frequency.value=frequency;o.connect(g);g.connect(planAudio.destination);
-  g.gain.setValueAtTime(.001,start);g.gain.exponentialRampToValueAtTime(.34,start+.025);g.gain.exponentialRampToValueAtTime(.001,start+.24);
-  o.start(start);o.stop(start+.25);
+// Alarm sounds are specific to this browser. Keep audio files out of synced plan data.
+const toneKey='pulso_web_sound_v1',firedKey='pulso_web_timer_fired_v1';
+const sounds={
+ pulso:['Pulso · Doble llamada',2.15,.23,[784,988,1175,0,784,988,1175],.9,.32,.16,1.1],
+ bells:['Campanas',3.2,.47,[659,988,1319,0,988,784],1.25,.19,.24,3.7],
+ marimba:['Marimba',2.65,.24,[523,659,784,1047,0,784,659,784,1047],.43,.38,.08,6],
+ wake:['Despertador',1.7,.165,[932,932,932,932,0,1175,1175,1175,1175],.14,.28,.29,.6],
+ dawn:['Aurora',3.6,.47,[440,554,659,831,988,831],1.15,.23,.07,2.1]
+};
+function readSound(){
+ let opts={};
+ try{opts=JSON.parse(localStorage.getItem(toneKey))||{}}catch{}
+ return {tone:Object.hasOwn(sounds,opts.tone)||opts.tone==='file'?opts.tone:'pulso',
+  volume:Number.isFinite(opts.volume)?Math.max(0,Math.min(100,opts.volume)):100,
+  duration:[5,10,30,0].includes(opts.duration)?opts.duration:30,
+  name:typeof opts.name==='string'?opts.name:''};
+}
+let soundPrefs=readSound(),soundFile=null,soundReady=null,playing=null,playId=0;
+const webSounds=()=>!nativeAlarm&&!alarmWebView;
+function soundControls(){
+ if(!webSounds())return '';
+ const s=soundPrefs;
+ return '<div class="sound-settings"><div class="sound-pair"><label>Tono<select data-sound-tone>'+
+ Object.entries(sounds).map(([id,[name]])=>'<option value="'+id+'" '+(s.tone===id?'selected':'')+'>'+name+'</option>').join('')+
+ (s.name?'<option value="file" '+(s.tone==='file'?'selected':'')+'>Mi audio · '+E(s.name)+'</option>':'')+
+ '</select></label><button type="button" class="btn small primary" data-sound-test>'+ic('play',15)+' Probar tono</button></div>'+
+ '<div class="sound-pair"><label><span>Volumen <output>'+s.volume+' %</output></span><input type="range" min="0" max="100" step="1" aria-label="Volumen del tono" data-sound-volume value="'+s.volume+'"></label>'+
+ '<label>Duración<select data-sound-duration>'+[5,10,30,0].map(n=>'<option value="'+n+'" '+(n===s.duration?'selected':'')+'>'+(n?n+' segundos':'Hasta detener')+'</option>').join('')+'</select></label></div>'+
+ '<div class="sound-file"><button type="button" class="btn small" data-sound-load>'+ic('upload',15)+' Usar mi audio</button><input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" data-sound-file hidden>'+
+ (s.name?'<span title="'+E(s.name)+'">'+E(s.name)+'</span><button type="button" class="btn small" data-sound-remove>Quitar</button>':'')+
+ '</div><small>Para el temporizador y las alarmas del plan en este navegador. Tu audio se guarda aquí y se usan los primeros 30 segundos.</small></div>';
+}
+function soundSection(){
+ return webSounds()?'<section class="card sound-card"><h2>'+ic('bell',20)+' Sonido del temporizador</h2>'+soundControls()+'</section>':'';
+}
+function paintSounds(){
+ for(const el of document.querySelectorAll('.sound-settings'))el.outerHTML=soundControls();
+ previewButtons();
+}
+function saveSounds(){
+ try{localStorage.setItem(toneKey,JSON.stringify(soundPrefs))}catch{toast('No se pudo guardar el tono en este navegador.')}
+}
+function previewButtons(){
+ const active=playing?.preview;
+ for(const b of document.querySelectorAll('[data-sound-test]')){
+  b.innerHTML=active?ic('stop',15)+' Detener prueba':ic('play',15)+' Probar tono';
+  b.setAttribute('aria-pressed',active?'true':'false');
+ }
+}
+function fileStore(action,data){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('pulso_web_ringtone',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('audio');
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const conn=req.result,tx=conn.transaction('audio',action==='get'?'readonly':'readwrite'),files=tx.objectStore('audio');
+   const op=action==='put'?files.put(data,'tone'):files[action]('tone');
+   tx.oncomplete=()=>{conn.close();resolve(op.result)};
+   tx.onabort=()=>{conn.close();reject(tx.error)};
+  };
  });
 }
+function loadSoundFile(){
+ if(!soundReady)soundReady=fileStore('get').then(data=>soundFile=data).catch(()=>null);
+ return soundReady;
+}
+function normalizeSamples(samples){
+ let peak=0;
+ for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+ if(!(peak>.0001))throw Error('El audio no tiene sonido en los primeros 30 segundos.');
+ const scale=.94/peak;
+ for(let i=0;i<samples.length;i++)samples[i]*=scale;
+ return samples;
+}
+// Render the whole phrase once, then loop in the audio engine, even in a background tab.
+function builtInTone(name){
+ const [,seconds,step,notes,length,second,third,decay]=sounds[name]||sounds.pulso;
+ const rate=32000,samples=new Float32Array(Math.ceil(rate*seconds));
+ notes.forEach((hz,index)=>{
+  if(!hz)return;
+  const start=Math.round(rate*step*index),count=Math.min(rate*length,samples.length-start);
+  for(let k=0;k<count;k++){
+   const time=k/rate,phase=2*Math.PI*hz*time;
+   const envelope=Math.min(1,time/.009,(count-k)/1000)*Math.exp(-decay*time);
+   samples[start+k]+=envelope*(Math.sin(phase)+second*Math.sin(2*phase)+third*Math.sin(3*phase));
+  }
+ });
+ return {rate,samples:normalizeSamples(samples)};
+}
+async function importTone(file){
+ if(file.size>20*1024*1024)throw Error('Elige un archivo de hasta 20 MB.');
+ const audio=new Audio(),url=URL.createObjectURL(file);
+ try{
+  await new Promise((resolve,reject)=>{
+   audio.preload='metadata';audio.onloadedmetadata=resolve;
+   audio.onerror=()=>reject(Error('Formato no compatible. Prueba con un MP3 o WAV.'));
+   audio.src=url;
+  });
+  if(!Number.isFinite(audio.duration)||audio.duration>600)throw Error('Elige un audio de hasta 10 minutos.');
+ }finally{audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)}
+ const rate=32000;
+ const decoder=new OfflineAudioContext(1,1,rate);
+ const decoded=await decoder.decodeAudioData(await file.arrayBuffer());
+ const count=Math.min(decoded.length,rate*30);
+ if(count<rate*.15)throw Error('Elige un audio más largo.');
+ const samples=decoded.getChannelData(0).slice(0,count);
+ if(decoded.numberOfChannels>1){
+  const right=decoded.getChannelData(1);
+  for(let i=0;i<count;i++)samples[i]=(samples[i]+right[i])*.5;
+ }
+ for(let k=0;k<250;k++){samples[k]*=k/250;samples[count-k-1]*=k/250;}
+ const tone={rate,samples:normalizeSamples(samples)};
+ await fileStore('put',tone);
+ soundReady=Promise.resolve(tone);soundFile=tone;
+ soundPrefs.name=file.name.slice(0,120);soundPrefs.tone='file';saveSounds();paintSounds();
+ toast('Tono guardado. Pulsa «Probar tono» para escucharlo.');
+}
+function stopAudio(previewOnly=false){
+ if(previewOnly&&!playing?.preview)return;
+ playId++;
+ if(playing){
+  const {node,gain}=playing;playing=null;
+  node.onended=null;node.stop();node.disconnect();gain.disconnect();
+ }
+ previewButtons();
+}
+async function playSound(preview=false){
+ if(!webSounds()||!alarmAccess()||(preview&&webRinging))return;
+ stopAudio();
+ const ticket=playId;
+ await enablePlanSound();
+ if(ticket!==playId)return;
+ if(!planAudio||planAudio.state!=='running'){toast('Activa el sonido en la pestaña de Pulso.');return;}
+ let audio;
+ if(soundPrefs.tone==='file'){
+  audio=soundFile||await loadSoundFile();
+  if(!audio){toast('No se encontró el archivo. Se usará el tono Pulso.');}
+ }
+ if(ticket!==playId||!alarmAccess())return;
+ audio ||= builtInTone(soundPrefs.tone);
+ const buffer=planAudio.createBuffer(1,audio.samples.length,audio.rate);
+ buffer.copyToChannel(audio.samples,0);
+ const node=planAudio.createBufferSource(),gain=planAudio.createGain();
+ node.buffer=buffer;node.loop=true;gain.gain.value=soundPrefs.volume/100;
+ node.connect(gain);gain.connect(planAudio.destination);
+ playing={node,gain,preview};
+ node.onended=()=>{if(playing?.node===node){playing=null;node.disconnect();gain.disconnect();previewButtons();if(!preview)stopPlanSound();}};
+ node.start();
+ const seconds=preview?Math.min(5,buffer.duration):soundPrefs.duration;
+ if(seconds)node.stop(planAudio.currentTime+seconds);
+ previewButtons();
+}
+document.addEventListener('input',e=>{
+ if(!e.target.matches('[data-sound-volume]'))return;
+ soundPrefs.volume=Number(e.target.value);
+ for(const range of document.querySelectorAll('[data-sound-volume]')){
+  range.value=soundPrefs.volume;
+  range.closest('label').querySelector('output').textContent=soundPrefs.volume+' %';
+ }
+ if(playing)playing.gain.gain.setTargetAtTime(soundPrefs.volume/100,planAudio.currentTime,.01);
+ saveSounds();
+});
+document.addEventListener('change',async e=>{
+ const el=e.target;
+ if(el.matches('[data-sound-tone],[data-sound-duration]')){
+  stopAudio(true);
+  if(el.matches('[data-sound-tone]'))soundPrefs.tone=el.value;
+  else soundPrefs.duration=Number(el.value);
+  saveSounds();
+  for(const n of document.querySelectorAll(el.matches('[data-sound-tone]')?'[data-sound-tone]':'[data-sound-duration]'))n.value=el.value;
+ }
+ if(el.matches('[data-sound-file]')&&el.files[0]){
+  const file=el.files[0];el.value='';stopAudio(true);
+  try{await importTone(file)}catch(err){toast(err.name==='Error'?err.message:'No se pudo guardar el audio. Prueba un MP3 o WAV más corto.')}
+ }
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.matches('[data-sound-load]'))b.parentElement.querySelector('[data-sound-file]').click();
+ if(b.matches('[data-sound-remove]')){
+  stopAudio(true);
+  try{await fileStore('delete')}catch{toast('No se pudo quitar el audio.');return;}
+  soundReady=soundFile=null;soundPrefs.name='';
+  if(soundPrefs.tone==='file')soundPrefs.tone='pulso';
+  saveSounds();paintSounds();
+ }
+ if(b.matches('[data-sound-test]')){
+  if(webRinging){toast('Detén la alarma antes de probar otro tono.');return;}
+  if(playing?.preview)stopAudio();else playSound(true);
+ }
+ if(b.matches('[data-page],[data-action="closeModal"]'))stopAudio(true);
+});
 function showPlanSound(title){
  const box=document.getElementById('plan-ringing');
  box.hidden=!title;
  box.querySelector('strong').textContent=title;
 }
+let timerRingKey='',planLabel='',timerLabel='',lastTimerCheck='';
 function stopPlanSound(){
- clearInterval(ringInterval);clearTimeout(stopAfter);ringInterval=0;
+ if(webRinging)stopAudio();
+ clearTimeout(stopAfter);webRinging=false;
+ timerRingKey=planLabel=timerLabel='';
  planNotification?.close();planNotification=null;showPlanSound('');
 }
-function webRing(title){
- if(ringInterval)title=document.querySelector('#plan-ringing strong').textContent+' · '+title;
- stopPlanSound();showPlanSound(title);
- planChime();ringInterval=setInterval(planChime,1600);stopAfter=setTimeout(stopPlanSound,30000);
+function webRing(title,key=''){
+ if(!alarmAccess())return;
+ if(key){timerRingKey=key;timerLabel='Tiempo cumplido · '+title;}
+ else planLabel=planLabel?planLabel+' · '+title:title;
+ const label=[timerLabel,planLabel].filter(Boolean).join(' · ');
+ showPlanSound(label);
+ webRinging=true;clearTimeout(stopAfter);
+ if(webSounds()){
+  playSound();
+  if(soundPrefs.duration)stopAfter=setTimeout(stopPlanSound,soundPrefs.duration*1000);
+ }else stopAfter=setTimeout(stopPlanSound,30000);
  try{
   if(window.Notification?.permission==='granted'){
-   planNotification=new Notification('PULSO · Alarma',{body:title,tag:'pulso-plan'});
+   planNotification?.close();
+   planNotification=new Notification(key?'PULSO · Temporizador':'PULSO · Alarma',{body:label,tag:'pulso-plan',silent:true});
    planNotification.onclick=()=>{window.focus();stopPlanSound();};
   }
  }catch{}
+}
+function timerSoundKey(t){
+ return t?.running&&t.goalSeconds?[t.startedAt,t.elapsed,t.goalSeconds].join('/'):null;
+}
+function quietChangedTimer(t){
+ if(!timerRingKey||timerSoundKey(t)===timerRingKey)return;
+ if(!planLabel){stopPlanSound();return;}
+ timerRingKey=timerLabel='';showPlanSound(planLabel);
+}
+function ringFinishedTimer(t){
+ const key=timerSoundKey(t);
+ if(!key||!alarmAccess()||!webSounds())return;
+ const claim=()=>{
+  if(!alarmAccess()||timerSoundKey(db.timer)!==key)return;
+  try{
+   if(localStorage.getItem(firedKey)===key)return;
+   const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+   if(saved&&timerSoundKey(saved.timer)!==key)return;
+   localStorage.setItem(firedKey,key);
+  }catch{}
+  webRing(t.title||'Temporizador',key);
+ };
+ const run=()=>navigator.locks?navigator.locks.request('pulso-timer-ring',claim):claim();
+ if(planAudio?.state==='running')run();else setTimeout(run,400);
+}
+function initSoundControls(){
+ if(!webSounds())return;
+ if(soundPrefs.tone==='file')loadSoundFile();
+ const unlock=()=>{
+  if(webSounds()&&alarmAccess()&&planAudio?.state!=='running')enablePlanSound();
+ };
+ document.addEventListener('click',unlock,true);
+ document.addEventListener('keydown',unlock,true);
+ window.addEventListener('storage',e=>{
+  if(e.key===toneKey){soundPrefs=readSound();soundReady=soundFile=null;paintSounds();}
+  if(e.key===KEY&&timerRingKey){
+   try{quietChangedTimer(JSON.parse(e.newValue)?.timer)}catch{}
+  }
+ });
 }
 function refreshAlarms(){
  ruleDate=nowDate();
@@ -2976,7 +3238,9 @@ function refreshAlarms(){
   const data=JSON.stringify(alarmRules);
   if(lastSent!==data&&alarmNativeSend(data)==='ok')lastSent=data;
  }
- if(!alarmAccess()||!alarmRules.length)stopPlanSound();
+ quietChangedTimer(db.timer);
+ if(!alarmAccess()){stopAudio(true);stopPlanSound();}
+ else if(!alarmRules.length&&!timerRingKey&&planLabel)stopPlanSound();
  paintAlarmStatus();
 }
 window.PulsoAlarmsAndroid=(exact,alerts,ringing,token)=>{
@@ -2987,7 +3251,7 @@ window.PulsoAlarmsAndroid=(exact,alerts,ringing,token)=>{
 };
 function checkPlanAlarms(){
  const now=Date.now(),from=Math.max(lastPlanCheck,now-120000);lastPlanCheck=now;
- if(!alarmAccess()){if(alarmRules.length||ringInterval)refreshAlarms();return;}
+ if(!alarmAccess()){if(alarmRules.length||webRinging)refreshAlarms();return;}
  if(ruleDate!==nowDate())refreshAlarms();
  if(nativeAlarm||!alarmRules.length||from>=now)return;
  const day=nowDate(),due=alarmRules.filter(r=>{
@@ -3013,7 +3277,7 @@ function checkPlanAlarms(){
 function startPlanAlarms(){
  document.body.insertAdjacentHTML('beforeend','<div id="plan-ringing" role="alert" hidden>'+ic('bell',23)+'<strong></strong><button class="btn primary small" data-alarm-stop>Detener alarma</button></div>');
  refreshAlarms();
- document.addEventListener('click',()=>{if(alarmRules.length&&planAudio?.state!=='running')enablePlanSound()});
+ initSoundControls();
  document.addEventListener('visibilitychange',checkPlanAlarms);
  window.addEventListener('storage',e=>{
   if(e.key!==KEY||!e.newValue||nativeAlarm||!alarmAccess())return;
