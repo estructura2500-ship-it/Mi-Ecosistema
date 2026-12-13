@@ -55,7 +55,18 @@ public class MainActivity extends Activity {
   WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebChromeClient(new WebChromeClient());
   web.setWebViewClient(new WebViewClient(){
-   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){if(!req.isForMainFrame())return false;return !trusted(req.getUrl().toString());}
+   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
+    if(!req.isForMainFrame())return false;
+    Uri target=req.getUrl();
+    if(trusted(target.toString()))return false;
+    String currentUrl=v.getUrl();
+    if(req.hasGesture() && trusted(currentUrl) && "agenda".equals(Uri.parse(currentUrl).getQueryParameter("view"))
+       && ("https".equals(target.getScheme()) || "http".equals(target.getScheme())) && target.getHost()!=null){
+     try{startActivity(new Intent(Intent.ACTION_VIEW,target).addCategory(Intent.CATEGORY_BROWSABLE));}
+     catch(RuntimeException e){feedback("No se pudo abrir el enlace en el navegador.");}
+    }
+    return true;
+   }
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;stateAt=0;}
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;ready=true;installListener();consumeIntent(getIntent());}
   });
