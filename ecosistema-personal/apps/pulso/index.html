@@ -381,6 +381,23 @@ html .theme-picker button.primary:before{content:'✓ '}
 <style>
 html[data-tone=night]{color-scheme:dark;--bg:#08142d;--bg2:#101f40;--panel:#122344;--panel2:#1a3056;--panel3:#101d39;--stroke:#30476a;--stroke2:#506a92;--text:#f1f5ff;--muted:#bbcce7;--muted2:#afc2e3;--blue:#a8cfff;--blue2:#4969be;--gold:#ffe39f;--green:#87dfbe;--red:#ffa6be;--shadow:0 8px 22px #02071d44}
 html[data-tone=night] body{background:radial-gradient(ellipse at 80% 0,#2b3365,transparent 65%),linear-gradient(#08112a,#10294b) fixed;color:var(--text)}
+html[data-tone=night]{--bg:#130e11;--bg2:#21191b;--panel:#211b1de8;--panel2:#322728;--panel3:#1b1719;--stroke:#65524a;--stroke2:#937669;--text:#fff4e9;--muted:#dfc9b8;--muted2:#c8a995;--blue:#e9c29f;--blue2:#a87163;--gold:#ffdeac;--green:#a9d9b9;--red:#f1a4a0;--shadow:0 12px 30px #08050780}
+html[data-tone=night] body{background:#100c0d url("./gato-galactico-noche.webp") center top/cover fixed no-repeat;color:var(--text)}
+html[data-tone=night] body:before{display:none}
+html[data-tone=night] .side{background:linear-gradient(160deg,#1a1419f5,#342524ed);border-color:#836a5977;backdrop-filter:blur(12px)}
+html[data-tone=night] :is(.card,.modal,.clock-tile,.pulso-zen-group,.agenda-jump,.mobile-nav,.task-sheet-settings){background:#211b1de8;border-color:#796153;backdrop-filter:blur(12px);color:var(--text)}
+html[data-tone=night] :is(.hero,.agenda-entry .pulso-zen-group-head,.pulso-zen-top.agenda-overview,.block-head,.levelcard){background:linear-gradient(110deg,#312426ed,#62483de8);border-color:#a6886d;color:#fff7eb}
+html[data-tone=night] :is(.nav button.active,.mobile-nav button.active,.btn.primary){background:#e5bf98;color:#241817;border-color:#f2d2ad}
+html[data-tone=night] :is(.agenda-day,.eyebrow,.agenda-start,.sheet-kicker){color:#ffe0b7}
+html[data-tone=night] .agenda-lane.office-lane{background:#342a2ce8;border-color:#866e62}
+html[data-tone=night] .office-lane .agenda-lane-head{background:#58484b;color:#fff2e8}
+html[data-tone=night] .office-lane .pulso-zen-row{background:#372d30;border-color:#715c57}
+html[data-tone=night] .agenda-lane.movement-lane{background:#20352fea;border-color:#6c9b82}
+html[data-tone=night] .movement-lane .agenda-lane-head{background:#315d49;color:#f3fff5}
+html[data-tone=night] .movement-lane .pulso-zen-row{background:#254638;border-color:#537a61}
+html[data-tone=night] :is(.agenda-lane,.task-inline-sheet,.pulso-zen-details,.strip-block,.habit-tile,.area-item,.reward-item){color:var(--text)}
+html[data-tone=night] .task-sheet-pane:not(.task-sheet-settings){background:linear-gradient(145deg,#fffaf0,#f2dfb9);border-color:#d9bb83}
+@media(max-width:760px){html[data-tone=night] body{background-position:66% top;background-attachment:scroll}}
 html[data-tone=night] body:before{background:radial-gradient(1px 1px at 20% 28%,white,transparent),radial-gradient(1.6px 1.6px at 73% 47%,#ffe8ab,transparent),radial-gradient(1.3px 1.3px at 52% 88%,#b3dfff,transparent);background-size:117px 123px,163px 141px,87px 91px}
 html[data-tone=night] .side{background:linear-gradient(#101b39,#182847)}
 html[data-tone=night] :is(.mobile-nav,.modal,.card,.agenda-jump,.task-sheet-settings,.clock-tile,.pulso-zen-group){background:var(--panel);color:var(--text);border-color:var(--stroke);box-shadow:var(--shadow)}
@@ -402,6 +419,13 @@ html .theme-picker button[data-mode=morning]{background:linear-gradient(120deg,#
 html .theme-picker button[data-mode=auto]{background:var(--panel2);color:var(--text)}
 html .theme-picker button[data-mode=afternoon]{background:linear-gradient(125deg,#284670,#705780);color:white}
 html .theme-picker button[data-mode=night]{background:linear-gradient(130deg,#08132c,#283866);color:#ffeab7}
+html[data-tone=night] body{background:#100c0d url("./gato-galactico-noche.webp") center top/cover fixed no-repeat}
+html[data-tone=night] body:before{display:none}
+html[data-tone=night] .side{background:linear-gradient(160deg,#1a1419f5,#342524ed)}
+html[data-tone=night] :is(.card,.modal,.clock-tile,.pulso-zen-group,.agenda-jump,.mobile-nav,.task-sheet-settings){background:#211b1de8;border-color:#796153;color:var(--text)}
+html[data-tone=night] :is(.hero,.agenda-entry .pulso-zen-group-head,.pulso-zen-top.agenda-overview,.block-head,.levelcard){background:linear-gradient(110deg,#312426ed,#62483de8);border-color:#a6886d;color:#fff7eb}
+html[data-tone=night] :is(.nav button.active,.mobile-nav button.active,.btn.primary){background:#e5bf98;color:#241817;border-color:#f2d2ad}
+@media(max-width:760px){html[data-tone=night] body{background-position:66% top;background-attachment:scroll}}
 </style>
 </head>
 <body class="pulso-auth-loading">
