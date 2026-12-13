@@ -1317,8 +1317,9 @@ function releasePulsoSession(kind,quiet=false){
  return true;
 }
 
+function floatingTaskId(t){return t.stepId&&dayTasks(t.date).some(x=>x.id===t.taskId&&x.superTask)?stepKey(t.taskId,t.stepId):t.taskId||null}
 function pulsoClockStamp(t){
- return t?JSON.stringify([String(t.date||''),String(t.taskId||''),Number(t.startedAt||0),Number(t.elapsed||0),!!t.running,Number(t.goalSeconds||0)]):'';
+ return t?JSON.stringify([String(t.date||''),String(floatingTaskId(t)||''),Number(t.startedAt||0),Number(t.elapsed||0),!!t.running,Number(t.goalSeconds||0)]):'';
 }
 function confirmPulsoClockAction(kind,action){
  const t=db[kind];if(!t)return;
@@ -1454,7 +1455,7 @@ function publishPulsoStateV2(objectiveEdit=null){
  if(window.EcosistemaCloud?.accessAllowed?.()!==true){try{window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin)}catch(e){}return;}
  const summarize=(t,kind)=>t?{kind,title:kind==='timer'?String(t.title||'Temporizador'): 'Cronómetro general',
  running:!!t.running,elapsed:num(t.elapsed),startedAt:num(t.startedAt),goalSeconds:kind==='timer'?num(t.goalSeconds):0,
- taskId:kind==='timer'?(t.stepId&&dayTasks(t.date).some(x=>x.id===t.taskId&&x.superTask)?stepKey(t.taskId,t.stepId):t.taskId||null):null,area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
+ taskId:kind==='timer'?(floatingTaskId(t)):null,area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
  const state={version:2,skyMode:skyMode(),tone:document.documentElement.dataset.tone,date:nowDate(),sessionView:db.settings.sessionView||'timer',
  timer:summarize(db.timer,'timer'),stopwatch:summarize(db.stopwatch,'stopwatch'),
  tasks:[...new Set([nowDate(),db.timer?.date].filter(Boolean))].flatMap(date=>dayTasks(date).filter(t=>date===nowDate()||t.id===db.timer?.taskId).flatMap(timerChoices).map(t=>({id:t.id,date,title:t.title,objective:String(t.objective||''),steps:pulsoTaskSteps(t),area:t.area,estimate:num(t.estimate),done:!!t.done,required:!!t.required})))};
