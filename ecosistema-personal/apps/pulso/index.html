@@ -747,6 +747,26 @@ body.memory-page .main{padding-top:clamp(15px,3vh,32px)}
  .mm-rate{margin:18px 0 0}
 }
 </style>
+<style>
+.plan-schedule,.alarm-center form{background:var(--panel2);padding:13px;border:1px solid var(--stroke2);border-radius:14px;display:grid;gap:10px;margin:12px 0}
+.plan-schedule>label,.alarm-center label,.alarm-line{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.plan-schedule input[type=checkbox],.alarm-center input[type=checkbox]{width:17px!important;height:17px;flex:none;margin:0;accent-color:var(--blue)}
+.plan-schedule input[type=time],.alarm-inputs input{width:100%;min-width:0;box-sizing:border-box}
+.plan-schedule small,.alarm-center small,[data-alarm-status] small{display:block;color:var(--muted);font-size:12px;line-height:1.45;flex-basis:100%}
+[data-alarm-status]{display:flex;flex-wrap:wrap;gap:6px}
+[data-alarm-status]:empty,[data-plan-warning][hidden],#plan-ringing[hidden]{display:none!important}
+.alarm-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,36%);gap:10px}
+.alarm-line{padding-block:10px;border-bottom:1px solid var(--stroke);gap:12px;cursor:default;overflow-wrap:anywhere}
+.alarm-center form .alarm-line{justify-content:space-between;flex-wrap:wrap;border:0;padding:0}
+.alarm-info{background:none;border:0;color:inherit;flex:1;text-align:left;padding:0;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.alarm-center strong{font-variant-numeric:tabular-nums;font-size:18px;margin-right:6px}
+.plan-hour{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;font-variant-numeric:tabular-nums;font-weight:700;font-size:12px;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--text);padding:3px 6px;border-radius:7px;white-space:nowrap}
+.agenda-entry .pulso-zen-line:has(.plan-hour){height:auto;min-height:36px;padding-block:4px}
+.agenda-entry .pulso-zen-title:has(.plan-hour){white-space:normal;overflow-wrap:anywhere}
+#plan-ringing{position:fixed;z-index:2147483646;top:12px;left:50%;transform:translateX(-50%);width:min(480px,94vw);display:flex;align-items:center;gap:12px;background:var(--panel);color:var(--text);border:1px solid var(--blue);box-shadow:0 8px 36px #0005;border-radius:16px;padding:16px}
+#plan-ringing strong{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
+#plan-ringing button{flex:none}
+</style>
 </head>
 <body class="pulso-auth-loading">
 <div id="pulso-auth-loading" role="status"><strong>PULSO</strong><p>Comprobando tu sesión privada…</p><button type="button" onclick="location.reload()">Volver a cargar</button></div>
@@ -771,7 +791,7 @@ const HYGIENE_HABITS=[["h_teeth","Cepillarse los dientes","Salud"],["h_floss","H
 const CALENDAR_DEFAULTS=[["h_depilate","Depilarse","Salud",14,"variable","b1","movement"],["h_cut_nails","Cortarse las uñas","Salud",7,"variable","b1","movement"],["h_paint_nails","Pintarse las uñas","Salud",7,"variable","b1","movement"],["h_brows","Arreglarse las cejas","Salud",14,"variable","b1","movement"],["h_wash_hair","Lavarse el cabello","Salud",3,"variable","b1","movement"],["h_pay_cards","Pagar tarjetas de crédito","Negocios",29,"monthly","b2","office"]];
 let calendarDirty=false;
 const NAV=[['hoy','Mi día','home'],['plan','Plan del día','calendar'],['agenda','Agenda','note'],['memoria','Memoria','memory'],['habitos','Hábitos','check'],['tiempo','Tiempo y objetivos','clock'],['areas','Áreas y metas','target'],['premios','Premios','star'],['datos','Configuración','settings']];
-const iconPaths={memory:'<rect x="7" y="7" width="14" height="14" rx="3"/><path d="M3 16V6a3 3 0 0 1 3-3h10m-2 7 1.15 2.85L18 14l-2.85 1.15L14 18l-1.15-2.85L10 14l2.85-1.15Z"/>',note:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M11 9h6m-6 4h5"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',check:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 4 4 6-7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',settings:'<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.5 5.5 7 7m10 10 1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/><circle cx="12" cy="12" r="4"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7m4-7v7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',trend:'<path d="m3 17 6-6 4 4 8-9M15 6h6v6"/>',fire:'<path d="M12 22c-5 0-8-4-8-9 0-4 3-6 4-9 1 4 3 5 3 5s2-3 2-7c4 3 7 8 7 12 0 5-3 8-8 8z"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/>',upload:'<path d="M12 20V8m-5 5 5-5 5 5M4 6V3h16v3"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',reorder:'<path d="M4 7h16M4 12h16M4 17h16"/>',moon:'<path d="M20 15.5A8 8 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/>',star:'<path d="m12 2 3 6 7 .9-5 5 1 7-6-3-6 3 1-7-5-5 7-.9z"/>','check-circle':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',arrow:'<path d="m5 12h14m-6-6 6 6-6 6"/>'};
+const iconPaths={bell:'<path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4"/>',memory:'<rect x="7" y="7" width="14" height="14" rx="3"/><path d="M3 16V6a3 3 0 0 1 3-3h10m-2 7 1.15 2.85L18 14l-2.85 1.15L14 18l-1.15-2.85L10 14l2.85-1.15Z"/>',note:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M11 9h6m-6 4h5"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',check:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 4 4 6-7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',settings:'<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.5 5.5 7 7m10 10 1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/><circle cx="12" cy="12" r="4"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7m4-7v7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',trend:'<path d="m3 17 6-6 4 4 8-9M15 6h6v6"/>',fire:'<path d="M12 22c-5 0-8-4-8-9 0-4 3-6 4-9 1 4 3 5 3 5s2-3 2-7c4 3 7 8 7 12 0 5-3 8-8 8z"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/>',upload:'<path d="M12 20V8m-5 5 5-5 5 5M4 6V3h16v3"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',reorder:'<path d="M4 7h16M4 12h16M4 17h16"/>',moon:'<path d="M20 15.5A8 8 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/>',star:'<path d="m12 2 3 6 7 .9-5 5 1 7-6-3-6 3 1-7-5-5 7-.9z"/>','check-circle':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',arrow:'<path d="m5 12h14m-6-6 6 6-6 6"/>'};
 function ic(name, size=18){return '<svg class="ico" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(iconPaths[name]||iconPaths.star)+'</svg>'}
 const nowDate=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const parseDate=s=>new Date(s+'T12:00:00');
@@ -813,7 +833,132 @@ const initialView=new URLSearchParams(location.search).get('view');
 const ui={page:(initialView==='relojes'||NAV.some(([id])=>id===initialView))?initialView:'hoy',date:nowDate(),month:nowDate().slice(0,7),timeScope:'day',search:'',focusArea:'Todas',showDone:false,areaSearch:'',areaState:'Todas',areaDimension:'Todas'};
 let storageOK=true,toastTimer=0;
  // Empty devices must pull their account before any template is saved.
-function save(){try{if(!db.agendaRolloverSince)db.agendaRolloverSince=datePlus(nowDate(),-1);localStorage.setItem(KEY,JSON.stringify(db));storageOK=true;calendarDirty=false;if(typeof publishPulsoStateV2==='function')setTimeout(publishPulsoStateV2,0)}catch(e){storageOK=false;toast('No se pudo guardar: el almacenamiento está lleno. Exporta un respaldo.')}}
+function save(){try{if(!db.agendaRolloverSince)db.agendaRolloverSince=datePlus(nowDate(),-1);localStorage.setItem(KEY,JSON.stringify(db));storageOK=true;calendarDirty=false;queueMicrotask(refreshAlarms);if(typeof publishPulsoStateV2==='function')setTimeout(publishPulsoStateV2,0)}catch(e){storageOK=false;toast('No se pudo guardar: el almacenamiento está lleno. Exporta un respaldo.')}}
+// Plan schedules keep duration, actual start and reminder time independent.
+function validHour(value){return /^([01]\d|2[0-3]):[0-5]\d$/.test(value||'')}
+function planSeries(){return Array.isArray(db.planSeries)?db.planSeries:[]}
+function activeSeries(s,date){return date>=s.start&&(!s.end||date<=s.end)}
+function generatedHabit(t){return !!t?.habitId&&['daily','calendar'].includes(t.recurrence)}
+function seriesOf(t,date){
+ if(!t)return null;
+ return planSeries().find(s=>activeSeries(s,date)&&(s.id===t.seriesId||(generatedHabit(t)&&s.habit===t.habitId)));
+}
+function applySchedules(date,day){
+ for(const s of planSeries()){
+  if(!activeSeries(s,date))continue;
+  let t=day.tasks.find(x=>x.seriesId===s.id||(s.habit&&generatedHabit(x)&&x.habitId===s.habit));
+  if(!t&&s.task){
+   t={...s.task,id:'plan:'+s.id+':'+date,createdAt:date,done:false,steps:s.task.steps.map(step=>({...step,done:false}))};
+   day.tasks.push(t);
+  }
+  if(!t||t.seriesId===s.id)continue;
+  t.seriesId=s.id;t.fixedTime=s.time;t.planAlarm=s.alarm;
+  if(s.habit&&s.block)t.block=s.block;
+ }
+}
+function endSeries(s,date){
+ if(!s)return;
+ s.end=datePlus(date,-1);
+ for(const [d,day] of Object.entries(db.days)){
+  if(d<=date)continue;
+  day.tasks=(day.tasks||[]).filter(t=>{
+   if(t.seriesId!==s.id||t.done||t.id===db.timer?.taskId)return true;
+   if(s.task)return false;
+   delete t.seriesId;t.fixedTime='';t.planAlarm=false;return true;
+  });
+ }
+ db.planSeries=planSeries().filter(x=>!x.end||x.end>=x.start);
+}
+function scheduleFields(t,inline=false){
+ const repeat=seriesOf(t,ui.date),routine=generatedHabit(t);
+ return '<section class="plan-schedule"><div class="field"><label>Hora de la actividad</label><input aria-label="Hora de la actividad" type="time" '+(inline?'data-inline-field':'name')+'="fixedTime" value="'+E(t?.fixedTime||'')+'"></div>'+
+ '<label><input type="checkbox" data-plan-repeat '+(repeat?'checked':'')+'> '+(routine?'Repetir en los días del hábito':'Repetir todos los días')+'</label>'+
+ '<label><input type="checkbox" data-plan-alert '+(t?.planAlarm?'checked':'')+'>'+ic('bell',16)+' Avisarme con alarma</label>'+
+ '<small>'+(repeat?'Los cambios se aplican desde este día. Desmarca la repetición para finalizar la serie.':'Si dejas la hora vacía, solo se usará el bloque.')+'</small><div data-alarm-status></div></section>';
+}
+function checkSchedule(form){
+ const time=form.querySelector('.plan-schedule input[type=time]');
+ if(!time)return true;
+ if(!validHour(time.value)&&form.querySelector('[data-plan-alert]:checked,[data-plan-repeat]:checked')){
+  time.focus();toast('Elige una hora para repetir la actividad o activar su alarma.');return false;
+ }
+ return time.reportValidity();
+}
+function saveSchedule(t,form,old){
+ const date=ui.date,repeat=form.querySelector('[data-plan-repeat]').checked;
+ const until=old?.end;
+ endSeries(old,date);
+ delete t.seriesId;
+ t.planAlarm=form.querySelector('[data-plan-alert]').checked;
+ t.alarmDate=t.planAlarm&&!repeat?date:'';
+ if(!repeat)return;
+ const s={id:aid(),start:date,time:t.fixedTime,alarm:t.planAlarm,block:t.block};
+ if(until)s.end=until;
+ if(generatedHabit(t)){
+  s.habit=t.habitId;
+  const next=planSeries().filter(x=>x.habit===t.habitId&&x.start>date).map(x=>x.start).sort()[0];
+  if(next&&(!s.end||next<=s.end))s.end=datePlus(next,-1);
+ }
+ else{
+  const {title,area,category,block,order,objective,estimate,estimateConfigured,habitId,required,urgency,steps,superTask}=t;
+  s.task={title,area,category,block,order,objective,estimate,estimateConfigured,habitId,required,urgency,steps,superTask};
+ }
+ t.seriesId=s.id;
+ db.planSeries=[...planSeries(),s];
+ for(const [d,day] of Object.entries(db.days))if(d>date)applySchedules(d,day);
+}
+function planTimeBadge(t){
+ if(!validHour(t.fixedTime))return '';
+ return '<span class="plan-hour" title="'+(t.planAlarm?'Con alarma':'Hora prevista')+'">'+(t.planAlarm?ic('bell',13):'')+E(t.fixedTime)+(t.seriesId?' ↻':'')+'</span> ';
+}
+function standalone(){return Array.isArray(db.planAlarms)?db.planAlarms:[]}
+function planRules(){
+ const today=nowDate(),rules=[],dates=Object.keys(db.days).filter(d=>d>=today);
+ for(const a of standalone()){
+  if(a.on&&validHour(a.time)&&(a.daily||a.date>=today))rules.push({id:a.id,title:a.title,time:a.time,start:a.date,...(a.daily?{}:{end:a.date})});
+ }
+ for(const s of planSeries()){
+  if(!s.alarm||!validHour(s.time)||(s.end&&s.end<today))continue;
+  const habit=s.habit&&db.habits.find(h=>h.id===s.habit);
+  if(s.habit&&(!habit||habit.active===false))continue;
+  const r={id:s.id,title:s.task?.title||habit?.name||'Actividad',start:s.start,time:s.time,skip:[]};
+  if(s.end)r.end=s.end;
+  if(habit){
+   if(isCalendarHabit(habit)){
+    const last=calendarCompletionDates(habit).filter(d=>d<=today).at(-1);
+    const due=calendarNextFrom(habit,last);
+    if(due>r.start)r.start=due;
+   }else if(habit.days)r.days=habit.days.reduce((m,n)=>m|(1<<n),0);
+   for(const [date,manual] of Object.entries(db.manual))if(date>=today&&manual?.[habit.id])r.skip.push(date);
+  }
+  for(const d of dates){
+   if(!activeSeries(s,d))continue;
+   const task=dayTasks(d).find(t=>t.seriesId===s.id);
+   if(task?.done)r.skip.push(d);
+   if(d===today&&task)r.title=task.title;
+  }
+  rules.push(r);
+ }
+ for(const date of dates)for(const t of dayTasks(date)){
+  if(!t.done&&t.planAlarm&&!t.seriesId&&t.alarmDate===date&&validHour(t.fixedTime))
+   rules.push({id:t.id,title:t.title,time:t.fixedTime,start:date,end:date});
+ }
+ return rules;
+}
+function dueOn(r,d){
+ return activeSeries(r,d)&&!r.skip?.includes(d)&&(r.days==null||!!(r.days&(1<<parseDate(d).getDay())));
+}
+document.addEventListener('change',e=>{
+ const section=e.target.closest('.plan-schedule');
+ if(!section)return;
+ if(e.target.type==='time'&&validHour(e.target.value)){
+  const b=BLOCKS.find(b=>e.target.value<b.end)||BLOCKS.at(-1);
+  section.closest('#task-form,.task-inline-sheet').querySelector('[name=block],[data-inline-field=block]').value=b.id;
+ }
+ if(e.target.matches('[data-plan-alert]')&&e.target.checked)enablePlanSound();
+ paintAlarmStatus();
+});
+
 function previousRoutineMinutes(habitId,date){
  if(!habitId)return 0;
  for(const d of Object.keys(db.days).filter(d=>d<date).sort().reverse()){
@@ -941,7 +1086,7 @@ function reconcileCalendarToday(today,day){
    else retireCalendarTask(date,existing);
    calendarDirty=true;
   }
-  if(prior){day.tasks.push(prior);prior.calendarDue=due;prior.order=day.tasks.filter(t=>t.block===prior.block).length-1;}
+  if(prior){if(prior.alarmDate&&prior.alarmDate!==today)prior.planAlarm=false;day.tasks.push(prior);prior.calendarDue=due;prior.order=day.tasks.filter(t=>t.block===prior.block).length-1;}
   else{
    const block=BLOCKS.some(b=>b.id===h.calendarBlock)?h.calendarBlock:'b1';
    const task=templateTask(h.name,h.area,h.id,block,day.tasks.filter(t=>t.block===block).length,today);
@@ -956,6 +1101,7 @@ function ensureDay(d){
  const day=db.days[d];if(!Array.isArray(day.tasks))day.tasks=[];
  if(d>=nowDate())installDailyHygiene(d,day);
  if(d===nowDate())reconcileCalendarToday(d,day);
+ applySchedules(d,day);
  return day;
 }
 const dayTasks=d=>(db.days[d]?.tasks||[]).filter(t=>!(t.habitId==='h_ready'&&d>=(db.settings.habitCalendarV1||'9999-12-31')&&db.timer?.taskId!==t.id));
@@ -963,7 +1109,7 @@ const dailyRoutineTitles=new Map([...MORNING.map(([title,,habitId])=>[habitId,ti
 function isDailyRoutine(task){
  // An old built-in routine matches its canonical title and habit. Linking
  // an occasional task to a habit does not make it recur every day.
- return task.recurrence==='daily'||task.recurrence==='calendar'||task.habitId==='h_ready'||(task.required&&dailyRoutineTitles.get(task.habitId)===task.title);
+ return !!task.seriesId||task.recurrence==='daily'||task.recurrence==='calendar'||task.habitId==='h_ready'||(task.required&&dailyRoutineTitles.get(task.habitId)===task.title);
 }
 function agendaHasOpenEditor(){
  if(document.body.classList.contains('agenda-drag-active')||document.querySelector('.nb:focus-within'))return true;
@@ -992,6 +1138,7 @@ function rolloverAgenda(today){
     const history=Array.isArray(task.carryStarts)?task.carryStarts:[];
     history.push({date:from,time:task.actualStart});task.carryStarts=history;task.actualStart='';
    }
+   if(task.alarmDate&&task.alarmDate!==today)task.planAlarm=false;
    task.carriedFrom ||= from;
    target.tasks.push(task);changed=true;
    return false;
@@ -1175,7 +1322,7 @@ function planOrderControls(task){
 }
 
 function changeBlock(id,block){let t=taskFromId(id);if(!t||!BLOCKS.some(b=>b.id===block)||t.block===block)return;t.block=block;t.order=blockTasks(block).length;save();render();toast('Tarea movida al bloque '+BLOCKS.find(x=>x.id===block).start)}
-function removeTask(id){let ts=ensureDay(ui.date).tasks,i=ts.findIndex(t=>t.id===id);if(i===-1)return;if(ts[i].recurrence==='calendar'){toast('Para dejar de repetirlo, edita o archiva el hábito en Hábitos.');return;}if(!confirm('¿Eliminar esta tarea del día? Los tiempos registrados seguirán en el historial.'))return;ts.splice(i,1);closeModal();save();render();toast('Tarea eliminada del día')}
+function removeTask(id){let ts=ensureDay(ui.date).tasks,i=ts.findIndex(t=>t.id===id);if(i===-1)return;if(ts[i].recurrence==='calendar'){toast('Para dejar de repetirlo, edita o archiva el hábito en Hábitos.');return;}const series=seriesOf(ts[i],ui.date);if(!confirm(series?'¿Eliminar esta actividad y finalizar su repetición desde este día?':'¿Eliminar esta tarea del día? Los tiempos registrados seguirán en el historial.'))return;endSeries(series,ui.date);ts.splice(i,1);closeModal();save();render();toast('Tarea eliminada del día')}
 
 /* PULSO · itinerario compacto. Mantiene los mismos datos, controles y bloques. */
 
@@ -1296,7 +1443,7 @@ function compactTaskRow(t){
  return '<article class="task pulso-zen-row '+(open?'is-open ':'')+(t.done?'done':'')+'" data-task="'+E(t.id)+'" draggable="false">'+
  '<div class="pulso-zen-line">'+
  '<input class="check-task pulso-zen-check" type="checkbox" data-action="toggleTask" data-id="'+E(t.id)+'" '+(t.done?'checked':'')+' aria-label="Completar '+E(t.title)+'">'+
- '<button type="button" class="pulso-zen-title" data-action="toggleTaskDetails" data-id="'+E(t.id)+'" aria-expanded="'+(open?'true':'false')+'" title="Mostrar u ocultar los detalles">'+E(t.title)+'</button>'+agendaNowButton(t)+planOrderControls(t)+'<button type="button" class="agenda-drag-handle" aria-label="Mover '+E(t.title)+'" title="Arrastra para mover · toca para elegir destino">⠿</button>'+
+ '<button type="button" class="pulso-zen-title" data-action="toggleTaskDetails" data-id="'+E(t.id)+'" aria-expanded="'+(open?'true':'false')+'" title="Mostrar u ocultar los detalles">'+planTimeBadge(t)+E(t.title)+'</button>'+agendaNowButton(t)+planOrderControls(t)+'<button type="button" class="agenda-drag-handle" aria-label="Mover '+E(t.title)+'" title="Arrastra para mover · toca para elegir destino">⠿</button>'+
  '</div>'+
  (open?renderInlineTaskSheet(t,logged,extra):t.superTask?superList(t):'')+'</article>';
 }
@@ -1306,19 +1453,20 @@ function renderInlineTaskSheet(t,logged,extra){
  '<section class="task-sheet-pane"><div class="sheet-kicker">01 · Enfoque</div><h3>Objetivo o resultado buscado</h3><p class="tagline">Qué quieres conseguir al terminar esta actividad.</p><textarea class="task-sheet-objective" data-inline-objective maxlength="2000" placeholder="Escribe tu objetivo, instrucciones o resultado esperado…">'+E(t.objective||'')+'</textarea>'+
  ''+superField(t)+'<div class="task-sheet-checkhead"><h3>Pasos de la actividad</h3><span class="task-sheet-progress">'+done+' / '+steps.length+' completados</span></div><div class="task-sheet-meter"><i style="width:'+(steps.length?100*done/steps.length:0)+'%"></i></div><div class="task-sheet-steps">'+steps.map(pulsoStepRow).join('')+'</div><button type="button" class="btn task-sheet-add" data-inline-add>＋ Añadir paso</button>'+
  '</section><section class="task-sheet-pane task-sheet-settings"><div class="sheet-kicker">02 · Organización</div><h3>Configuración de la actividad</h3><div class="field"><label>Bloque horario</label><select data-inline-field="block">'+BLOCKS.map(b=>'<option value="'+E(b.id)+'" '+(b.id===t.block?'selected':'')+'>'+E(b.start)+'–'+E(b.end)+' · '+E(b.title)+'</option>').join('')+'</select></div>'+
- '<div class="field-row"><div class="field"><label>Categoría</label><select data-inline-field="category"><option value="office">Oficina</option><option value="movement">Movimiento</option></select></div><div class="field"><label>Área</label><select data-inline-field="area">'+optionAreas(t.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select data-inline-field="urgency">'+optSelect(['Baja','Normal','Alta'],t.urgency||'Normal')+'</select></div><div class="field"><label>Mínimo del temporizador (min)</label><input type="number" data-inline-field="estimate" min="0" max="1440" value="'+num(t.estimate)+'"></div><div class="field"><label>Hora prevista</label><input type="time" data-inline-field="fixedTime" value="'+E(t.fixedTime||'')+'"></div></div>'+
- taskHabitPicker(t.habitId||'',true)+
+ '<div class="field-row"><div class="field"><label>Categoría</label><select data-inline-field="category"><option value="office">Oficina</option><option value="movement">Movimiento</option></select></div><div class="field"><label>Área</label><select data-inline-field="area">'+optionAreas(t.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select data-inline-field="urgency">'+optSelect(['Baja','Normal','Alta'],t.urgency||'Normal')+'</select></div><div class="field"><label>Mínimo del temporizador (min)</label><input type="number" data-inline-field="estimate" min="0" max="1440" value="'+num(t.estimate)+'"></div></div>'+
+ scheduleFields(t,true)+taskHabitPicker(t.habitId||'',true)+
  '<div class="pulso-zen-facts">'+(t.required?'<span>Obligatoria</span>':'')+(logged?'<span>Registrado: '+dur(logged)+(extra?' · '+dur(extra)+' no productivos':'')+'</span>':'')+'</div><div class="pulso-zen-editor"><label>Útil (min)<input type="number" data-min="'+id+'" min="0" max="1440" step="0.5" placeholder="0"></label><label>Extra (min)<input type="number" data-extra="'+id+'" min="0" max="1440" step="0.5" placeholder="0"></label><label>Inicio real<input type="time" data-start="'+id+'" value="'+E(t.actualStart||'')+'"></label></div>'+
  '<div class="pulso-zen-actions"><button type="button" data-action="startTaskTimer" data-id="'+id+'">⏳ Iniciar temporizador</button><button type="button" data-action="logQuick" data-id="'+id+'">+ Registrar minutos</button><button type="button" data-action="editTask" data-id="'+id+'">Editar todo</button></div></section></div><div class="task-inline-save"><button type="button" class="btn primary small" data-inline-save>Guardar cambios</button><small>Guarda el texto, nuevos pasos y configuración. Las casillas de pasos guardados se sincronizan al marcarlas.</small></div></div>';
 }
 function saveInlineTaskSheet(sheet){
  const t=taskFromId(sheet.dataset.inlineTask);if(!t)return false;
- if(!validStepForm(sheet,t))return false;
+ if(!validStepForm(sheet,t)||!checkSchedule(sheet))return false;
+ const oldSeries=seriesOf(t,ui.date);
  const read=k=>sheet.querySelector('[data-inline-field="'+k+'"]').value;
  const block=read('block'),area=read('area'),category=read('category'),estimate=Number(read('estimate'));
  if(!BLOCKS.some(b=>b.id===block)||!db.areas.includes(area)||!['office','movement'].includes(category)||!Number.isFinite(estimate)||estimate<0||estimate>1440){toast('Revisa la configuración de la actividad.');return false;}
  if(t.block!==block){t.block=block;t.order=blockTasks(block).length;}
- Object.assign(t,{area,category,habitId:activeHabitId(read('habitId')),urgency:read('urgency'),estimateConfigured:true,estimate,fixedTime:read('fixedTime'),objective:sheet.querySelector('[data-inline-objective]').value.trim(),steps:pulsoReadStepRows(sheet),superTask:sheet.querySelector('[data-super]').checked});syncSuper(t);
+ Object.assign(t,{area,category,habitId:activeHabitId(read('habitId')),urgency:read('urgency'),estimateConfigured:true,estimate,fixedTime:read('fixedTime'),objective:sheet.querySelector('[data-inline-objective]').value.trim(),steps:pulsoReadStepRows(sheet),superTask:sheet.querySelector('[data-super]').checked});syncSuper(t);saveSchedule(t,sheet,oldSeries);
  if(db.timer?.taskId===t.id&&db.timer?.date===ui.date){db.timer.objective=t.objective;db.timer.area=t.area;db.timer.title=stepTitle(t,t.steps.find(s=>s.id===db.timer.stepId));}
  save();if(!storageOK){toast('No se pudieron guardar los cambios');return false;}render();toast('Actividad actualizada');return true;
 }
@@ -1357,7 +1505,7 @@ function renderCompactPlan(){
  return '<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2>'+
  '<div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div>'+
  '<div class="pulso-zen-top-actions"><label><input type="checkbox" id="compact-hide-done" '+(hide?'checked':'')+'> Ocultar completadas</label>'+
- '<button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn small" data-action="newSuperTask">＋ Supertarea</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>'+
+ '<button type="button" class="btn small" data-alarm-open>'+ic('bell',16)+' Alarmas</button><button type="button" class="btn small" data-plan-warning data-alarm-warning hidden>Activar sonido</button><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn small" data-action="newSuperTask">＋ Supertarea</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>'+
  (sections.length?'<div class="pulso-zen-groups agenda-timeline">'+sections.join('')+'</div>':'<div class="empty-day">No hay tareas para este día.</div>');
 }
 function renderPlan(){return renderCompactPlan()}
@@ -1775,7 +1923,7 @@ function taskModal(id=null,block='b2'){
  const t=id?taskFromId(id):null;block=t?.block||block;const steps=pulsoTaskSteps(t),done=steps.filter(x=>x.done).length;
  modal(modalHead(t?'Detalle de actividad':'Nueva actividad')+'<form id="task-form"><input type="hidden" name="id" value="'+E(t?.id||'')+'"><div class="field"><label>Nombre de la actividad</label><input class="task-sheet-name" name="title" maxlength="120" required value="'+E(t?.title||'')+'" placeholder="Ej. Practicar handstand"></div>'+
  '<div class="task-sheet-grid"><section class="task-sheet-pane"><div class="sheet-kicker">01 · Enfoque</div><h3>Objetivo o resultado buscado</h3><p class="tagline">Define qué quieres conseguir al terminar esta actividad.</p><div class="field"><textarea class="task-sheet-objective" name="objective" maxlength="2000" placeholder="Describe el resultado, instrucciones o notas…">'+E(t?.objective||'')+'</textarea></div>'+superField(t)+'<div class="task-sheet-checkhead"><h3>Pasos de la actividad</h3><span class="task-sheet-progress">'+done+' / '+steps.length+' completados</span></div><div class="task-sheet-meter"><i style="width:'+(steps.length?100*done/steps.length:0)+'%"></i></div><div class="task-sheet-steps">'+steps.map(pulsoStepRow).join('')+'</div><button type="button" class="btn task-sheet-add" data-step-add>＋ Añadir paso</button></section>'+
- '<section class="task-sheet-pane task-sheet-settings"><div class="sheet-kicker">02 · Organización</div><h3>Configuración de la tarea</h3><p class="tagline">Planifica cuándo y cómo registrar tu tiempo.</p><div class="field"><label>Bloque</label><select name="block">'+BLOCKS.map(b=>'<option value="'+b.id+'" '+(block===b.id?'selected':'')+'>'+b.start+'–'+b.end+' · '+E(b.title)+'</option>').join('')+'</select></div><div class="field-row"><div class="field"><label>Área</label><select name="area">'+optionAreas(t?.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select name="urgency">'+optSelect(['Baja','Normal','Alta'],t?.urgency||'Normal')+'</select></div><div class="field"><label>Mínimo del temporizador (min)</label><input type="number" name="estimate" max="1440" step="1" min="0" value="'+num(t?.estimate)+'"></div><div class="field"><label>Hora prevista</label><input type="time" name="fixedTime" value="'+E(t?.fixedTime||'')+'"></div><div class="field"><label>Hora real de inicio</label><input type="time" name="actualStart" value="'+E(t?.actualStart||'')+'"></div></div>'+taskHabitPicker(t?.habitId||'')+'<label class="switch-row"><input type="checkbox" name="required" '+(t?.required?'checked':'')+'> Obligatoria</label></section></div><div class="modal-actions">'+(t?'<button class="btn danger" type="button" data-action="deleteTask" data-id="'+E(t.id)+'">Eliminar</button>':'')+'<button class="btn" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Guardar actividad</button></div></form>');
+ '<section class="task-sheet-pane task-sheet-settings"><div class="sheet-kicker">02 · Organización</div><h3>Configuración de la tarea</h3><p class="tagline">Planifica cuándo y cómo registrar tu tiempo.</p><div class="field"><label>Bloque</label><select name="block">'+BLOCKS.map(b=>'<option value="'+b.id+'" '+(block===b.id?'selected':'')+'>'+b.start+'–'+b.end+' · '+E(b.title)+'</option>').join('')+'</select></div><div class="field-row"><div class="field"><label>Área</label><select name="area">'+optionAreas(t?.area||'Estructura')+'</select></div><div class="field"><label>Urgencia</label><select name="urgency">'+optSelect(['Baja','Normal','Alta'],t?.urgency||'Normal')+'</select></div><div class="field"><label>Mínimo del temporizador (min)</label><input type="number" name="estimate" max="1440" step="1" min="0" value="'+num(t?.estimate)+'"></div><div class="field"><label>Hora real de inicio</label><input type="time" name="actualStart" value="'+E(t?.actualStart||'')+'"></div></div>'+scheduleFields(t)+taskHabitPicker(t?.habitId||'')+'<label class="switch-row"><input type="checkbox" name="required" '+(t?.required?'checked':'')+'> Obligatoria</label></section></div><div class="modal-actions">'+(t?'<button class="btn danger" type="button" data-action="deleteTask" data-id="'+E(t.id)+'">Eliminar</button>':'')+'<button class="btn" type="button" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Guardar actividad</button></div></form>');
 }
 
 function habitModal(id=null){
@@ -2089,7 +2237,7 @@ function mountNotebook(){
 }
 
 
-function render(){if(notebook.full&&ui.page!=='agenda')leaveNoteScreen();ensureDay(ui.date);makeNav();updateLevel();applyTheme();document.body.classList.toggle('notes-page',ui.page==='agenda');document.body.classList.toggle('memory-page',ui.page==='memoria');if(ui.page!=='memoria'){study.id='';study.shown=false;study.undo=null;}document.body.classList.toggle('pulso-clocks-view',ui.page==='relojes');document.getElementById('main-date').value=ui.date;let names={memoria:['Memoria','Repaso espaciado'],agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Solo lo pendiente: tus pasos de hoy'],plan:['Plan del día','Agenda flexible, con tiempos reales'],habitos:['Hábitos','Tu promedio mensual es más importante que la racha'],tiempo:['Productividad','Tiempo productivo y tiempo extra'],areas:['Áreas y metas','Mínimos, objetivos y 105 horas disponibles'],premios:['Premios','Convierte tu progreso en recompensas'],relojes:['Relojes','Temporizador y cronómetro independientes'],datos:['Configuración','Modo claro, modo oscuro y respaldos']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={memoria:renderMemory,agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,premios:renderRewards,relojes:renderMobileClocks,datos:renderDatos}[ui.page]();if(ui.page==='agenda')mountNotebook();if(ui.page==='areas')applyAreaFilters();updateTimerDock()}
+function render(){if(notebook.full&&ui.page!=='agenda')leaveNoteScreen();ensureDay(ui.date);makeNav();updateLevel();applyTheme();document.body.classList.toggle('notes-page',ui.page==='agenda');document.body.classList.toggle('memory-page',ui.page==='memoria');if(ui.page!=='memoria'){study.id='';study.shown=false;study.undo=null;}document.body.classList.toggle('pulso-clocks-view',ui.page==='relojes');document.getElementById('main-date').value=ui.date;let names={memoria:['Memoria','Repaso espaciado'],agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Solo lo pendiente: tus pasos de hoy'],plan:['Plan del día','Agenda flexible, con tiempos reales'],habitos:['Hábitos','Tu promedio mensual es más importante que la racha'],tiempo:['Productividad','Tiempo productivo y tiempo extra'],areas:['Áreas y metas','Mínimos, objetivos y 105 horas disponibles'],premios:['Premios','Convierte tu progreso en recompensas'],relojes:['Relojes','Temporizador y cronómetro independientes'],datos:['Configuración','Modo claro, modo oscuro y respaldos']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={memoria:renderMemory,agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,premios:renderRewards,relojes:renderMobileClocks,datos:renderDatos}[ui.page]();if(ui.page==='plan')paintAlarmStatus();if(ui.page==='agenda')mountNotebook();if(ui.page==='areas')applyAreaFilters();updateTimerDock()}
 function exportCSV(){let rows=[['Fecha','Hora inicio','Área','Objetivo','Tarea','Minutos productivos','Minutos extra no productivos','Minutos totales','Tipo','Nota']];db.sessions.forEach(s=>rows.push([s.date,s.startTime||'',s.area||'',s.objective||'',s.title||'',(num(s.seconds)/60).toFixed(2),(num(s.nonProductiveSeconds)/60).toFixed(2),((num(s.seconds)+num(s.nonProductiveSeconds))/60).toFixed(2),s.kind||'',s.note||'']));let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'PULSO_tiempos_'+nowDate()+'.csv')}
 function resetData(){if(!confirm('¿Borrar todos los registros y preferencias de PULSO?'))return;if(!confirm('¿Descargaste un respaldo? Esta acción no se puede deshacer.'))return;db=makeDefault();normalize();applyTheme();save();render();toast('Sistema restablecido')}
 function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><p class="tagline">Por defecto, todo será productivo. Solo indica minutos no productivos si los identificas durante la sesión.</p><div class="field"><label>Minutos no productivos dentro del tiempo cronometrado (opcional)</label><input name="extra" type="number" min="0" max="'+Math.round(seconds/60*100)/100+'" step="0.01" value="0"></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+(t.startedAt?new Date(t.startedAt).toTimeString().slice(0,5):'')+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
@@ -2287,7 +2435,7 @@ root.addEventListener('click',ev=>{let p=ev.target.closest('[data-page]');if(p){
 root.addEventListener('change',ev=>{let t=ev.target;if(t.id==='main-date'){if(t.value){ui.date=t.value;ui.month=ui.date.slice(0,7);render()}return}if(t.id==='habit-month'){ui.month=t.value||ui.month;render();return}if(t.id==='time-scope'){ui.timeScope=t.value;render();return}if(t.matches('[data-action="toggleTask"]')){toggleTask(t.dataset.id);return}if(t.matches('[data-target]')){db.targets[t.dataset.target]=Math.min(168,Math.max(0,num(t.value)));save();render();toast('Meta semanal actualizada')}});
 document.getElementById('modal-wrap').addEventListener('click',ev=>{if(ev.target.id==='modal-wrap')closeModal();let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action;if(a==='closeModal')closeModal();if(a==='deleteTask')removeTask(b.dataset.id);if(a==='archiveHabit'){let h=db.habits.find(x=>x.id===b.dataset.id);if(h&&confirm('¿Archivar «'+h.name+'»? Dejará de aparecer en el seguimiento, pero se mantendrán sus datos.')){archivePulsoHabit(h);ensureDay(nowDate());save();closeModal();render();toast('Hábito archivado')}}});
 document.getElementById('modal-wrap').addEventListener('change',e=>{if(e.target.id==='session-task-select'){let t=taskFromId(e.target.value);if(t){let form=e.target.form;form.elements.area.value=t.area;form.elements.objective.value=t.objective||''}}});
-document.getElementById('modal-wrap').addEventListener('submit',e=>{e.preventDefault();let f=e.target,data=new FormData(f);if(f.getAttribute('id')==='pulso-import-form'){importPulsoTasks(data);return;}if(f.getAttribute('id')==='task-form'){let title=String(data.get('title')||'').trim(),block=String(data.get('block')),area=String(data.get('area')),id=String(data.get('id')||'');if(!title||!BLOCKS.some(b=>b.id===block)||!db.areas.includes(area))return;let t=id?taskFromId(id):null;if(!validStepForm(f,t))return;if(t){let oldBlock=t.block;Object.assign(t,{title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:activeHabitId(String(data.get('habitId')||'')),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||'')});if(oldBlock!==block)t.order=blockTasks(block).length}else{t={id:aid(),title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:activeHabitId(String(data.get('habitId')||'')),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||''),done:false,createdAt:ui.date,order:blockTasks(block).length};ensureDay(ui.date).tasks.push(t)}t.estimateConfigured=true;t.steps=pulsoReadStepRows(f);t.superTask=data.has('superTask');syncSuper(t);if(db.timer?.taskId===t.id&&db.timer?.date===ui.date){db.timer.objective=t.objective;db.timer.title=stepTitle(t,t.steps.find(s=>s.id===db.timer.stepId));db.timer.area=t.area;}save();closeModal();render();toast(id?'Tarea actualizada':'Tarea añadida al plan')}
+document.getElementById('modal-wrap').addEventListener('submit',e=>{e.preventDefault();let f=e.target,data=new FormData(f);if(f.getAttribute('id')==='pulso-import-form'){importPulsoTasks(data);return;}if(f.getAttribute('id')==='task-form'){let title=String(data.get('title')||'').trim(),block=String(data.get('block')),area=String(data.get('area')),id=String(data.get('id')||'');if(!title||!BLOCKS.some(b=>b.id===block)||!db.areas.includes(area))return;let t=id?taskFromId(id):null;if(!validStepForm(f,t)||!checkSchedule(f))return;const oldSeries=seriesOf(t,ui.date);if(t){let oldBlock=t.block;Object.assign(t,{title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:activeHabitId(String(data.get('habitId')||'')),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||'')});if(oldBlock!==block)t.order=blockTasks(block).length}else{t={id:aid(),title,block,area,category:String(data.get('category')||'office'),objective:String(data.get('objective')||'').trim(),estimate:Math.max(0,num(data.get('estimate'))),fixedTime:String(data.get('fixedTime')||''),habitId:activeHabitId(String(data.get('habitId')||'')),required:data.has('required'),urgency:String(data.get('urgency')||'Normal'),actualStart:String(data.get('actualStart')||''),done:false,createdAt:ui.date,order:blockTasks(block).length};ensureDay(ui.date).tasks.push(t)}t.estimateConfigured=true;t.steps=pulsoReadStepRows(f);t.superTask=data.has('superTask');syncSuper(t);saveSchedule(t,f,oldSeries);if(db.timer?.taskId===t.id&&db.timer?.date===ui.date){db.timer.objective=t.objective;db.timer.title=stepTitle(t,t.steps.find(s=>s.id===db.timer.stepId));db.timer.area=t.area;}save();closeModal();render();toast(id?'Tarea actualizada':'Tarea añadida al plan')}
 if(f.getAttribute('id')==='habit-form'){
  const name=String(data.get('name')||'').trim(),area=String(data.get('area')),days=data.getAll('weekday').map(Number),id=String(data.get('id')||''),mode=String(data.get('habitMode')||'daily'),calendar=['variable','fixed','monthly'].includes(mode);
  const n=Math.round(Number(data.get('interval')))*(data.get('unit')==='weeks'?7:1),monthDay=Math.round(Number(data.get('monthDay'))),anchor=String(data.get('anchor')||'');
@@ -2630,7 +2778,7 @@ taskModal=function(id=null,block='b2'){
  if(!blockField)return;
  const selected=taskCategory(task||{category:'office'}),field=document.createElement('div');field.className='field';
  field.innerHTML='<label>Categoría</label><select name="category"><option value="office" '+(selected==='office'?'selected':'')+'>Oficina</option><option value="movement" '+(selected==='movement'?'selected':'')+'>Movimiento</option></select>';
- blockField.after(field);
+ blockField.after(field);paintAlarmStatus();
 };
 function renderAgendaJump(){
  const index=Math.max(0,BLOCKS.findIndex(b=>b.id===ui.agendaBlock));
@@ -2695,7 +2843,7 @@ function renderCompactPlan(){
   };
   return '<div id="pulso-plan-block-'+E(b.id)+'" class="agenda-entry'+(!entries.length?' agenda-block-empty':'')+'" style="--agenda-tone:'+tones[i]+'"><div class="agenda-rail" aria-label="'+E(b.start+' a '+b.end)+'"><span class="agenda-start">'+E(b.start)+'</span><span class="agenda-end">'+E(b.end)+'</span></div><section class="pulso-zen-group block-card" data-block-card="'+E(b.id)+'"><div class="pulso-zen-group-head"><div class="agenda-block-name"><span class="agenda-kicker">'+String(i+1).padStart(2,'0')+' · '+E(moments[i])+'</span><strong>'+E(b.title)+'</strong></div><div class="agenda-block-stats"><small>'+complete+'/'+entries.length+'</small><div class="agenda-block-meter" aria-label="Progreso del bloque"><i style="width:'+(entries.length?100*complete/entries.length:0)+'%"></i></div></div><button type="button" class="pulso-zen-add" data-action="newTaskBlock" data-block="'+E(b.id)+'" title="Añadir tarea" aria-label="Añadir tarea a '+E(b.title)+'">＋</button></div><div class="agenda-lanes">'+lane('office','Oficina','Tareas de escritorio')+lane('movement','Movimiento','Actividad física / movilidad')+'</div></section></div>';
  });
- return '<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><label><input type="checkbox" id="compact-hide-done" '+(hide?'checked':'')+'> Ocultar completadas</label><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn small" data-action="newSuperTask">＋ Supertarea</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>' +renderAgendaJump()+'<div class="pulso-zen-groups agenda-timeline">'+sections.join('')+'</div>';
+ return '<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><label><input type="checkbox" id="compact-hide-done" '+(hide?'checked':'')+'> Ocultar completadas</label><button type="button" class="btn small" data-alarm-open>'+ic('bell',16)+' Alarmas</button><button type="button" class="btn small" data-plan-warning data-alarm-warning hidden>Activar sonido</button><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn small" data-action="newSuperTask">＋ Supertarea</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>' +renderAgendaJump()+'<div class="pulso-zen-groups agenda-timeline">'+sections.join('')+'</div>';
 }
 updateTimerDock=function(){
  paintStepClocks();
@@ -2706,7 +2854,179 @@ updateTimerDock=function(){
 };
 
 
-document.addEventListener('pulso-cloud-current',()=>refreshAgendaDay(true));
+let lastSent=null,nativeAlarm=null,planAudio=null,ringInterval=0,stopAfter=0,planNotification=null,alarmRules=[],ruleDate='',lastPlanCheck=Date.now()-1000;
+const alarmAccess=()=>window.EcosistemaCloud?.accessAllowed?.()===true;
+const alarmWebView=/; wv\)/i.test(navigator.userAgent);
+const alarmNativeSend=value=>window.prompt('PULSO_PLAN_V1:'+nativeAlarm.token,value);
+function paintAlarmStatus(){
+ const missing=nativeAlarm&&(!nativeAlarm.alerts||!nativeAlarm.exact);
+ const sound=planAudio?.state==='running';
+ const info=nativeAlarm?(missing?'Permite '+(!nativeAlarm.alerts?'las notificaciones':'Alarmas y recordatorios')+' en Android para que suene.':'Android listo · Se usará el tono y la duración de los relojes flotantes.'):
+  alarmWebView?'Pulsa Actualizar app para usar alarmas con Pulso cerrado.':'Deja la pestaña abierta y activa. Si el navegador la suspende, el aviso puede retrasarse.';
+ const buttons=nativeAlarm?(missing?'<button type="button" class="btn small" data-alarm-permit>Dar permiso</button>':''):
+  '<button type="button" class="btn small" data-alarm-test>'+(sound?'Probar sonido':'Activar y probar sonido')+'</button>'+
+  (window.Notification?.permission==='default'?'<button type="button" class="btn small" data-alarm-notify>Permitir notificaciones</button>':'');
+ for(const el of document.querySelectorAll('[data-alarm-status]')){
+  const checked=el.closest('.plan-schedule')?.querySelector('[data-plan-alert]');
+  const html=checked&&!checked.checked?'':'<small>'+info+'</small>'+buttons;
+  if(el.innerHTML!==html)el.innerHTML=html;
+ }
+ const hint=document.querySelector('[data-plan-warning]');
+ if(hint){
+  const show=alarmRules.length&&(missing||(!nativeAlarm&&!sound));
+  hint.hidden=!show;
+  if(show)hint.textContent=missing?'Dar permisos de alarma':alarmWebView?'Actualizar alarmas':'Activar sonido';
+ }
+}
+function alarmPanel(editId=''){
+ const a=standalone().find(v=>v.id===editId);
+ const list=standalone().slice().sort((a,b)=>a.time.localeCompare(b.time));
+ const pending=planRules().filter(r=>!standalone().some(a=>a.id===r.id)&&dueOn(r,ui.date)).sort((a,b)=>a.time.localeCompare(b.time));
+ modal(modalHead('Alarmas')+'<div class="alarm-center"><div data-alarm-status></div>'+
+ '<form id="alarm-form"><input type="hidden" name="id" value="'+E(a?.id||'')+'"><div class="alarm-inputs"><div class="field"><label>Nombre</label><input name="title" maxlength="100" placeholder="Ej. Despertar" value="'+E(a?.title||'')+'"></div><div class="field"><label>Hora</label><input name="time" required type="time" value="'+E(a?.time||'')+'"></div></div>'+
+ '<div class="alarm-line"><label><input type="checkbox" name="daily" '+(!a||a.daily?'checked':'')+'> Todos los días</label><button class="btn primary small">'+(a?'Guardar cambios':'＋ Crear alarma')+'</button></div><small>Si desmarcas la casilla, sonará una sola vez a la próxima hora indicada.</small></form>'+
+ (list.length?'<h3>Mis alarmas</h3>':'')+list.map(a=>{
+  const active=a.on&&(a.daily||Date.parse(a.date+'T'+a.time)>Date.now());
+  return '<div class="alarm-line"><input aria-label="Activar '+E(a.title)+'" type="checkbox" data-alarm-toggle="'+E(a.id)+'" '+(active?'checked':'')+'><button class="alarm-info" data-alarm-edit="'+E(a.id)+'"><strong>'+E(a.time)+'</strong> '+E(a.title)+'<small>'+(a.daily?'Todos los días':fmtShort(a.date))+' · Editar</small></button><button class="btn iconbtn" aria-label="Eliminar alarma" data-alarm-delete="'+E(a.id)+'">'+ic('trash')+'</button></div>';
+ }).join('')+'<h3>Actividades · '+E(fmtShort(ui.date))+'</h3>'+
+ (pending.length?pending.map(r=>'<div class="alarm-line"><strong>'+E(r.time)+'</strong><span>'+E(r.title)+'</span></div>').join(''):'<small>Activa «Avisarme con alarma» al editar una actividad.</small>')+'</div>');
+ paintAlarmStatus();
+}
+function nextDateAt(time){
+ const today=nowDate();
+ return Date.parse(today+'T'+time)>Date.now()?today:datePlus(today,1);
+}
+document.addEventListener('submit',e=>{
+ if(e.target.getAttribute('id')!=='alarm-form')return;
+ e.preventDefault();
+ const f=new FormData(e.target),time=f.get('time'),id=f.get('id')||aid();
+ if(!validHour(time))return;
+ const a={id,title:f.get('title').trim()||'Alarma',time,daily:f.has('daily'),date:nextDateAt(time),on:true};
+ enablePlanSound();
+ db.planAlarms=[...standalone().filter(x=>x.id!==id),a];save();
+ if(storageOK){alarmPanel();toast('Alarma guardada · '+(a.date===nowDate()?'Hoy':'Mañana')+' '+time);}
+});
+document.addEventListener('change',e=>{
+ const id=e.target.dataset.alarmToggle;
+ if(!id)return;
+ const a=standalone().find(v=>v.id===id);
+ if(!a)return;
+ a.on=e.target.checked;
+ if(a.on){a.date=nextDateAt(a.time);enablePlanSound();}
+ save();alarmPanel();
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if('alarmOpen' in d||'alarmWarning' in d){if('alarmWarning' in d&&nativeAlarm)alarmNativeSend('permissions');else alarmPanel();}
+ if(d.alarmEdit)alarmPanel(d.alarmEdit);
+ if(d.alarmDelete&&confirm('¿Eliminar esta alarma?')){
+  db.planAlarms=standalone().filter(a=>a.id!==d.alarmDelete);save();alarmPanel();
+ }
+ if('alarmPermit' in d&&nativeAlarm)alarmNativeSend('permissions');
+ if('alarmNotify' in d){try{await Notification.requestPermission()}catch{}paintAlarmStatus()}
+ if('alarmTest' in d){
+  await enablePlanSound();
+  if(planAudio?.state==='running')planChime();else toast('Permite el sonido de Pulso en tu navegador.');
+  paintAlarmStatus();
+ }
+ if('alarmStop' in d){if(nativeAlarm)alarmNativeSend('dismiss');stopPlanSound();}
+});
+async function enablePlanSound(){
+ if(nativeAlarm)return;
+ try{
+  planAudio ||= new (window.AudioContext||window.webkitAudioContext)();
+  if(planAudio.state!=='running')await planAudio.resume();
+  paintAlarmStatus();
+ }catch{}
+}
+function planChime(){
+ if(!planAudio||planAudio.state!=='running')return;
+ [659,880,988].forEach((frequency,i)=>{
+  const start=planAudio.currentTime+i*.25,o=planAudio.createOscillator(),g=planAudio.createGain();
+  o.frequency.value=frequency;o.connect(g);g.connect(planAudio.destination);
+  g.gain.setValueAtTime(.001,start);g.gain.exponentialRampToValueAtTime(.34,start+.025);g.gain.exponentialRampToValueAtTime(.001,start+.24);
+  o.start(start);o.stop(start+.25);
+ });
+}
+function showPlanSound(title){
+ const box=document.getElementById('plan-ringing');
+ box.hidden=!title;
+ box.querySelector('strong').textContent=title;
+}
+function stopPlanSound(){
+ clearInterval(ringInterval);clearTimeout(stopAfter);ringInterval=0;
+ planNotification?.close();planNotification=null;showPlanSound('');
+}
+function webRing(title){
+ if(ringInterval)title=document.querySelector('#plan-ringing strong').textContent+' · '+title;
+ stopPlanSound();showPlanSound(title);
+ planChime();ringInterval=setInterval(planChime,1600);stopAfter=setTimeout(stopPlanSound,30000);
+ try{
+  if(window.Notification?.permission==='granted'){
+   planNotification=new Notification('PULSO · Alarma',{body:title,tag:'pulso-plan'});
+   planNotification.onclick=()=>{window.focus();stopPlanSound();};
+  }
+ }catch{}
+}
+function refreshAlarms(){
+ ruleDate=nowDate();
+ alarmRules=alarmAccess()?planRules():[];
+ if(nativeAlarm&&window.EcosistemaCloud){
+  const data=JSON.stringify(alarmRules);
+  if(lastSent!==data&&alarmNativeSend(data)==='ok')lastSent=data;
+ }
+ if(!alarmAccess()||!alarmRules.length)stopPlanSound();
+ paintAlarmStatus();
+}
+window.PulsoAlarmsAndroid=(exact,alerts,ringing,token)=>{
+ const changed=!nativeAlarm||nativeAlarm.token!==token||nativeAlarm.exact!==exact||nativeAlarm.alerts!==alerts;
+ nativeAlarm={exact,alerts,token};
+ if(changed){lastSent=null;stopPlanSound();refreshAlarms();}
+ showPlanSound(alarmAccess()?ringing:'');
+};
+function checkPlanAlarms(){
+ const now=Date.now(),from=Math.max(lastPlanCheck,now-120000);lastPlanCheck=now;
+ if(!alarmAccess()){if(alarmRules.length||ringInterval)refreshAlarms();return;}
+ if(ruleDate!==nowDate())refreshAlarms();
+ if(nativeAlarm||!alarmRules.length||from>=now)return;
+ const day=nowDate(),due=alarmRules.filter(r=>{
+  const at=Date.parse(day+'T'+r.time);
+  return at>from&&at<=now&&dueOn(r,day);
+ });
+ if(!due.length)return;
+ const notify=()=>{
+  if(!alarmAccess()||nativeAlarm)return;
+  const key='pulso_plan_fired';
+  let seen={};
+  try{seen=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
+  if(seen.date!==day)seen={date:day,ids:[]};
+  const fresh=due.filter(r=>!seen.ids.includes(r.id+'@'+r.time));
+  if(!fresh.length)return;
+  seen.ids.push(...fresh.map(r=>r.id+'@'+r.time));
+  try{localStorage.setItem(key,JSON.stringify(seen))}catch{}
+  webRing(fresh.map(r=>r.title).join(' · '));
+ };
+ const claim=()=>navigator.locks?navigator.locks.request('pulso-plan-alarm',notify):notify();
+ if(planAudio?.state==='running')claim();else setTimeout(claim,450);
+}
+function startPlanAlarms(){
+ document.body.insertAdjacentHTML('beforeend','<div id="plan-ringing" role="alert" hidden>'+ic('bell',23)+'<strong></strong><button class="btn primary small" data-alarm-stop>Detener alarma</button></div>');
+ refreshAlarms();
+ document.addEventListener('click',()=>{if(alarmRules.length&&planAudio?.state!=='running')enablePlanSound()});
+ document.addEventListener('visibilitychange',checkPlanAlarms);
+ window.addEventListener('storage',e=>{
+  if(e.key!==KEY||!e.newValue||nativeAlarm||!alarmAccess())return;
+  // Other tabs may have pending edits. Read their alarms without replacing our editor.
+  const current=db;
+  try{db=JSON.parse(e.newValue);alarmRules=planRules()}catch{}finally{db=current}
+ });
+ let accessible=alarmAccess();
+ new MutationObserver(()=>{if(accessible!==alarmAccess()){accessible=alarmAccess();refreshAlarms();}}).observe(document.body,{attributes:true,attributeFilter:['class']});
+ setInterval(checkPlanAlarms,1000);
+}
+
+document.addEventListener('pulso-cloud-current',()=>{refreshAgendaDay(true);refreshAlarms();});
 window.addEventListener('pageshow',()=>refreshAgendaDay());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAgendaDay();});
 setInterval(()=>refreshAgendaDay(),15000);
@@ -2716,9 +3036,10 @@ document.addEventListener('pulso-cloud-applied',()=>{
  if(!saved)return;
  db=JSON.parse(saved);
  normalize();
- render();
+ render();refreshAlarms();
 });
 render();
+startPlanAlarms();
 refreshAgendaDay();
 })();
 </script>
