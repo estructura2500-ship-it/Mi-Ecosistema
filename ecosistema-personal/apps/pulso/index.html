@@ -527,7 +527,7 @@ html[data-tone=night] body.notes-page .topbar>div:first-child{min-height:0;backg
 .nb .nb-foot{padding:9px 16px;border-top:1px solid var(--stroke);justify-content:space-between}
 .nb .nb-warn{color:var(--red)}
 ::highlight(note-results){background:#ffe494;color:#32220a}
-/* Agenda can use the entire window even in WebViews without native fullscreen. */
+/* Expand only inside the current tab, including a split browser pane. */
 html.nb-full,html.nb-full body{overflow:hidden}
 html.nb-full body.notes-page :is(.side,.topbar,.mobile-nav){display:none!important}
 html.nb-full body.notes-page #shell .main{margin:0;padding:0;max-width:none}
@@ -1804,9 +1804,9 @@ function paintNoteView(){
  }
  for(const btn of host.querySelectorAll('[data-nb=fullscreen]')){
   btn.setAttribute('aria-pressed',String(!!notebook.full));
-  btn.title=notebook.full?'Salir de pantalla completa':'Pantalla completa';
+  btn.title=notebook.full?'Restaurar la vista de Agenda':'Ampliar Agenda en esta pestaña';
   btn.setAttribute('aria-label',btn.title);
-  btn.querySelector('.nb-screen-label').textContent=notebook.full?'Salir':'Pantalla completa';
+  btn.querySelector('.nb-screen-label').textContent=notebook.full?'Restaurar':'Ampliar Agenda';
  }
 }
 function leaveNoteScreen(){
@@ -1815,26 +1815,16 @@ function leaveNoteScreen(){
  notebook.full=null;
  notebook.collapsed=view.collapsed;
  document.documentElement.classList.remove('nb-full');
- if(view.owned&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});
  paintNoteView();
 }
 function toggleNoteScreen(){
  if(notebook.full){leaveNoteScreen();return;}
- const root=document.documentElement;
- const view=notebook.full={collapsed:notebook.collapsed,owned:false};
+ notebook.full={collapsed:notebook.collapsed};
  notebook.collapsed=true;
  notebook.detail=true;
- root.classList.add('nb-full');
+ document.documentElement.classList.add('nb-full');
  paintNoteView();
- if(!document.fullscreenEnabled||document.fullscreenElement||!root.requestFullscreen)return;
- view.owned=true;
- root.requestFullscreen({navigationUI:'hide'}).then(()=>{
-  if(!notebook.full&&document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
- }).catch(()=>{view.owned=false;});
 }
-document.addEventListener('fullscreenchange',()=>{
- if(notebook.full?.owned&&!document.fullscreenElement)leaveNoteScreen();
-});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&notebook.full&&!e.defaultPrevented&&!document.querySelector('.modal-wrap.visible')){
   e.preventDefault();leaveNoteScreen();
