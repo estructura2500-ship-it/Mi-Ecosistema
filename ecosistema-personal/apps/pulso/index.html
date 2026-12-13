@@ -379,11 +379,7 @@ html .theme-picker button.primary{outline:3px solid var(--blue);outline-offset:2
 html .theme-picker button.primary:before{content:'✓ '}
 </style>
 <style>
-html[data-tone=night]{color-scheme:dark;--bg:#08142d;--bg2:#101f40;--panel:#122344;--panel2:#1a3056;--panel3:#101d39;--stroke:#30476a;--stroke2:#506a92;--text:#f1f5ff;--muted:#bbcce7;--muted2:#afc2e3;--blue:#a8cfff;--blue2:#4969be;--gold:#ffe39f;--green:#87dfbe;--red:#ffa6be;--shadow:0 8px 22px #02071d44}
-html[data-tone=night] body{background:radial-gradient(ellipse at 80% 0,#2b3365,transparent 65%),linear-gradient(#08112a,#10294b) fixed;color:var(--text)}
 html[data-tone=night]{--bg:#130e11;--bg2:#21191b;--panel:#211b1de8;--panel2:#322728;--panel3:#1b1719;--stroke:#65524a;--stroke2:#937669;--text:#fff4e9;--muted:#dfc9b8;--muted2:#c8a995;--blue:#e9c29f;--blue2:#a87163;--gold:#ffdeac;--green:#a9d9b9;--red:#f1a4a0;--shadow:0 12px 30px #08050780}
-html[data-tone=night] body{background:#100c0d url("./gato-galactico-noche.webp") center top/cover fixed no-repeat;color:var(--text)}
-html[data-tone=night] body:before{display:none}
 html[data-tone=night] .side{background:linear-gradient(160deg,#1a1419f5,#342524ed);border-color:#836a5977;backdrop-filter:blur(12px)}
 html[data-tone=night] :is(.card,.modal,.clock-tile,.pulso-zen-group,.agenda-jump,.mobile-nav,.task-sheet-settings){background:#211b1de8;border-color:#796153;backdrop-filter:blur(12px);color:var(--text)}
 html[data-tone=night] :is(.hero,.agenda-entry .pulso-zen-group-head,.pulso-zen-top.agenda-overview,.block-head,.levelcard){background:linear-gradient(110deg,#312426ed,#62483de8);border-color:#a6886d;color:#fff7eb}
@@ -397,8 +393,6 @@ html[data-tone=night] .movement-lane .agenda-lane-head{background:#315d49;color:
 html[data-tone=night] .movement-lane .pulso-zen-row{background:#254638;border-color:#537a61}
 html[data-tone=night] :is(.agenda-lane,.task-inline-sheet,.pulso-zen-details,.strip-block,.habit-tile,.area-item,.reward-item){color:var(--text)}
 html[data-tone=night] .task-sheet-pane:not(.task-sheet-settings){background:linear-gradient(145deg,#fffaf0,#f2dfb9);border-color:#d9bb83}
-@media(max-width:760px){html[data-tone=night] body{background-position:66% top;background-attachment:scroll}}
-html[data-tone=night] body:before{background:radial-gradient(1px 1px at 20% 28%,white,transparent),radial-gradient(1.6px 1.6px at 73% 47%,#ffe8ab,transparent),radial-gradient(1.3px 1.3px at 52% 88%,#b3dfff,transparent);background-size:117px 123px,163px 141px,87px 91px}
 html[data-tone=night] .side{background:linear-gradient(#101b39,#182847)}
 html[data-tone=night] :is(.mobile-nav,.modal,.card,.agenda-jump,.task-sheet-settings,.clock-tile,.pulso-zen-group){background:var(--panel);color:var(--text);border-color:var(--stroke);box-shadow:var(--shadow)}
 html[data-tone=night] :is(.hero,.agenda-entry .pulso-zen-group-head,.pulso-zen-top.agenda-overview,.block-head,.levelcard){background:linear-gradient(115deg,#172f55,#303665);color:white}
@@ -418,14 +412,61 @@ html .theme-picker button[data-mode]{min-height:46px;border:1px solid var(--stro
 html .theme-picker button[data-mode=morning]{background:linear-gradient(120deg,#abe3ff,#ecfaff);color:#183759}
 html .theme-picker button[data-mode=auto]{background:var(--panel2);color:var(--text)}
 html .theme-picker button[data-mode=afternoon]{background:linear-gradient(125deg,#284670,#705780);color:white}
-html .theme-picker button[data-mode=night]{background:linear-gradient(130deg,#08132c,#283866);color:#ffeab7}
-html[data-tone=night] body{background:#100c0d url("./gato-galactico-noche.webp") center top/cover fixed no-repeat}
-html[data-tone=night] body:before{display:none}
 html[data-tone=night] .side{background:linear-gradient(160deg,#1a1419f5,#342524ed)}
 html[data-tone=night] :is(.card,.modal,.clock-tile,.pulso-zen-group,.agenda-jump,.mobile-nav,.task-sheet-settings){background:#211b1de8;border-color:#796153;color:var(--text)}
 html[data-tone=night] :is(.hero,.agenda-entry .pulso-zen-group-head,.pulso-zen-top.agenda-overview,.block-head,.levelcard){background:linear-gradient(110deg,#312426ed,#62483de8);border-color:#a6886d;color:#fff7eb}
 html[data-tone=night] :is(.nav button.active,.mobile-nav button.active,.btn.primary){background:#e5bf98;color:#241817;border-color:#f2d2ad}
-@media(max-width:760px){html[data-tone=night] body{background-position:66% top;background-attachment:scroll}}
+</style>
+<style>
+/* Keep the moon and the cat outside the reading column. */
+html[data-tone=night]{--night-photo:url("./gato-galactico-2.webp");--photo-width:min(84vw,170vh,1344px);color-scheme:dark}
+html[data-tone=night] body{background:linear-gradient(135deg,#241818,#100d0f 65%);isolation:isolate;color:var(--text)}
+html[data-tone=night] body::before{
+ content:"";display:block;position:fixed;inset:0 0 0 auto;z-index:-1;width:var(--photo-width);
+ background:linear-gradient(90deg,#140e10b0,transparent 72%),var(--night-photo) right center/100% auto no-repeat;
+ mask-image:linear-gradient(to right,transparent,#000 14%),linear-gradient(to bottom,transparent calc(50% - var(--photo-width)*.28125),black calc(50% - var(--photo-width)*.26),black calc(50% + var(--photo-width)*.235),transparent calc(50% + var(--photo-width)*.28125));
+ mask-composite:intersect;pointer-events:none
+}
+html[data-tone=night] .main{margin-right:calc(var(--photo-width)*.333)}
+html[data-tone=night] .agenda-entry .pulso-zen-line{height:auto;min-height:36px}
+html[data-tone=night] .agenda-entry .pulso-zen-title{white-space:normal;overflow-wrap:anywhere}
+html[data-tone=night] .agenda-lane .pulso-zen-list{container-type:inline-size}
+@container (max-width:355px){
+ html[data-tone=night] .agenda-entry .pulso-zen-line{display:grid;grid-template-columns:auto 1fr auto auto;gap:3px 7px;padding-block:5px}
+ html[data-tone=night] .agenda-entry .pulso-zen-title{grid-column:2/-1;width:100%}
+ html[data-tone=night] .agenda-entry .agenda-now-btn{grid-column:2;justify-self:start}
+ html[data-tone=night] .agenda-entry .pulso-plan-order{grid-column:3}
+ html[data-tone=night] .agenda-entry .agenda-drag-handle{grid-row:2;grid-column:4}
+}
+html[data-tone=night] .topbar{flex-wrap:wrap}
+html[data-tone=night] .topbar>div:first-child{text-shadow:0 1px 5px #000}
+html[data-tone=night] .topbar .subheading{color:#fff0e4}
+html[data-tone=night] .top-actions{max-width:100%}
+html[data-tone=night] .top-actions :is(.btn:not(.primary),.date-nav){background:#281f20f5;color:#fff2e5;border-color:#7d6356}
+html[data-tone=night] .brandmark svg rect{fill:#976849}
+html .theme-picker button[data-mode=night]{background:linear-gradient(130deg,#130f11,#6b4837);color:#ffeab7}
+@media(min-width:1001px) and (max-width:1380px){
+ html[data-tone=night] .side{width:216px;padding-inline:10px}
+ html[data-tone=night] .main{margin-left:216px;padding-inline:18px}
+ html[data-tone=night] .brand{padding-inline:4px}
+}
+@media(max-width:1199px){
+ html[data-tone=night] .main{margin-right:0}
+ html[data-tone=night] body::before{width:100%;background:linear-gradient(#100c0df0,#100c0d88),var(--night-photo) left center/180% auto no-repeat;mask-image:linear-gradient(transparent,#000 50%,transparent)}
+ html[data-tone=night] .topbar{flex-direction:column;align-items:stretch;gap:12px}
+ html[data-tone=night] .topbar>div:first-child{
+  display:flex;flex-direction:column;justify-content:center;min-height:clamp(165px,49vw,295px);padding:16px 43% 16px 16px;
+  background:linear-gradient(90deg,#100c0fdb,rgba(16,12,15,.64) 43%,transparent 68%),var(--night-photo) right 60%/cover no-repeat;
+  border-radius:18px;box-shadow:inset 0 0 0 1px #ffe3c02e;overflow-wrap:anywhere
+ }
+ html[data-tone=night] .topbar>div:first-child>span{display:none}
+ html[data-tone=night] .topbar h1{font-size:clamp(18px,5vw,26px)}
+ html[data-tone=night] .topbar .subheading{font-size:12px;line-height:1.4}
+ html[data-tone=night] .topbar .top-actions{width:100%}
+}
+@media(min-width:761px) and (max-width:1199px){
+ html[data-tone=night] .topbar>div:first-child{background:linear-gradient(90deg,#181113 0%,#181113 48%,transparent 75%),var(--night-photo) right center/auto 100% no-repeat #181113}
+}
 </style>
 </head>
 <body class="pulso-auth-loading">
@@ -1234,7 +1275,7 @@ function applyTheme(){
  const root=document.documentElement;
  root.dataset.theme=active==='morning'?'light':'dark';
  root.dataset.tone={morning:'sky',afternoon:'sunset',night:'night'}[active];
- document.querySelector('meta[name="theme-color"]')?.setAttribute('content',{morning:'#a4dfff',afternoon:'#263f71',night:'#08142d'}[active]);
+ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',{morning:'#a4dfff',afternoon:'#263f71',night:'#160f11'}[active]);
 }
 function refreshSky(){if(document.visibilityState!=='hidden')applyTheme()}
 window.addEventListener('pageshow',refreshSky);
