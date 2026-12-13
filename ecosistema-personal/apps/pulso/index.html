@@ -1245,7 +1245,7 @@ function miniTimeText(seconds){
 function publishPulsoMiniState(){
  if(window.EcosistemaCloud?.accessAllowed?.()!==true){try{window.postMessage({source:'PULSO_APP_TIMER_V1',state:null},location.origin)}catch(e){}return;}
  const t=db.timer;
- const state=t?{title:String(t.title||'Sesión libre').slice(0,120),running:!!t.running,elapsed:Number(t.elapsed)||0,startedAt:Number(t.startedAt)||Date.now(),goalSeconds:Number(t.goalSeconds)||0,displayMode:t.displayMode||'stopwatch',taskId:t.taskId||null,area:String(t.area||'').slice(0,100),date:t.date||nowDate()}:null;
+ const state=t?{skyMode:skyMode(),tone:document.documentElement.dataset.tone,title:String(t.title||'Sesión libre').slice(0,120),running:!!t.running,elapsed:Number(t.elapsed)||0,startedAt:Number(t.startedAt)||Date.now(),goalSeconds:Number(t.goalSeconds)||0,displayMode:t.displayMode||'stopwatch',taskId:t.taskId||null,area:String(t.area||'').slice(0,100),date:t.date||nowDate()}:null;
  try{window.postMessage({source:'PULSO_APP_TIMER_V1',state},location.origin)}catch(e){}
 }
 function setMiniDuration(minutes){
@@ -1455,7 +1455,7 @@ function publishPulsoStateV2(objectiveEdit=null){
  const summarize=(t,kind)=>t?{kind,title:kind==='timer'?String(t.title||'Temporizador'): 'Cronómetro general',
  running:!!t.running,elapsed:num(t.elapsed),startedAt:num(t.startedAt),goalSeconds:kind==='timer'?num(t.goalSeconds):0,
  taskId:kind==='timer'?(t.stepId&&dayTasks(t.date).some(x=>x.id===t.taskId&&x.superTask)?stepKey(t.taskId,t.stepId):t.taskId||null):null,area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
- const state={version:2,date:nowDate(),sessionView:db.settings.sessionView||'timer',
+ const state={version:2,skyMode:skyMode(),tone:document.documentElement.dataset.tone,date:nowDate(),sessionView:db.settings.sessionView||'timer',
  timer:summarize(db.timer,'timer'),stopwatch:summarize(db.stopwatch,'stopwatch'),
  tasks:[...new Set([nowDate(),db.timer?.date].filter(Boolean))].flatMap(date=>dayTasks(date).filter(t=>date===nowDate()||t.id===db.timer?.taskId).flatMap(timerChoices).map(t=>({id:t.id,date,title:t.title,objective:String(t.objective||''),steps:pulsoTaskSteps(t),area:t.area,estimate:num(t.estimate),done:!!t.done,required:!!t.required})))};
  if(objectiveEdit)state.objectiveEdit=objectiveEdit;
@@ -1470,13 +1470,14 @@ function paintPulsoFloatingWindow(){
  if(window.EcosistemaCloud?.accessAllowed?.()!==true){w.close();pulsoFloatingWindow=null;return;}
  const title=w.document.getElementById('pip-task'),time=w.document.getElementById('pip-remaining'),elapsed=w.document.getElementById('pip-elapsed'),status=w.document.getElementById('pip-status'),toggle=w.document.getElementById('pip-toggle'),finish=w.document.getElementById('pip-finish');
  if(!title||!time)return;
+ w.document.documentElement.dataset.tone=document.documentElement.dataset.tone;
  const t=db.timer;
  title.textContent=t?.title||'Sin tarea activa';
  const sec=t?timerElapsed():0;
  const countdown=Number(t?.goalSeconds)>0;
  time.textContent=t?(countdown?miniTimeText(Math.max(0,t.goalSeconds-sec)):miniTimeText(sec)):'—:—';
  elapsed.textContent='⏱ '+miniTimeText(sec);
- time.style.color=countdown&&sec>=t.goalSeconds?'#ff667f':'#f4f7ff';
+ time.style.color=countdown&&sec>=t.goalSeconds?'var(--alert)':'var(--ink)';
  status.textContent=t?(t.running?'En marcha':'Pausado')+(countdown?' · Tiempo restante':' · Cronómetro'):'Abre una tarea en PULSO';
  if(toggle){toggle.disabled=!t;toggle.textContent=t?.running?'Pausar':'Continuar'}
  if(finish)finish.disabled=!t;
@@ -1491,7 +1492,7 @@ async function openPulsoFloatingWindow(){
   const w=await window.documentPictureInPicture.requestWindow({width:360,height:160});
   pulsoFloatingWindow=w;
   w.document.title='PULSO · Timer';
-  w.document.body.innerHTML='<style>*{box-sizing:border-box}body{margin:0;background:#101a2b;color:#f4f7ff;font:12px system-ui;padding:12px}#pip-main{display:flex;align-items:center;gap:11px}#pip-left{flex:1;min-width:0}#pip-task{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750;font-size:13px}#pip-status{color:#a6b7d1;font-size:10px;margin-top:6px}#pip-right{text-align:right;min-width:82px}#pip-remaining{font:800 23px ui-monospace,monospace}#pip-elapsed{color:#a6b7d1;font:11px ui-monospace,monospace;margin-top:3px}.actions{display:flex;gap:8px;margin-top:10px}button{flex:1;border:1px solid #5473a0;background:#263e63;border-radius:7px;padding:7px 10px;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}#pip-finish{background:#692d3d;border-color:#a75368}</style>'+
+  w.document.body.innerHTML='<style>*{box-sizing:border-box}body{margin:0;background:#101a2b;color:#f4f7ff;font:12px system-ui;padding:12px}#pip-main{display:flex;align-items:center;gap:11px}#pip-left{flex:1;min-width:0}#pip-task{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750;font-size:13px}#pip-status{color:#a6b7d1;font-size:10px;margin-top:6px}#pip-right{text-align:right;min-width:82px}#pip-remaining{font:800 23px ui-monospace,monospace}#pip-elapsed{color:#a6b7d1;font:11px ui-monospace,monospace;margin-top:3px}.actions{display:flex;gap:8px;margin-top:10px}button{flex:1;border:1px solid #5473a0;background:#263e63;border-radius:7px;padding:7px 10px;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:default}#pip-finish{background:var(--save);border-color:var(--line);color:var(--ok)}:root{--start:#f5fcff;--end:#b9e7fc;--ink:#113657;--soft:#395e79;--line:#78bddd;--accent:#056298;--control:#dbf3ff;--save:#d4f5e7;--ok:#12684f;--alert:#a52945}:root[data-tone=sunset]{--start:#344d75;--end:#142846;--ink:#f4f8ff;--soft:#c6dbf5;--line:#647da1;--accent:#ffd69b;--control:#574156;--save:#224852;--ok:#90f1dd;--alert:#ffb9c0}:root[data-tone=night]{--start:#392b2b;--end:#120f11;--ink:#fff4e4;--soft:#dcc5bb;--line:#745b52;--accent:#ffce98;--control:#553a2e;--save:#213a35;--ok:#96e1be;--alert:#ffa7ac}body{min-height:100vh;background:linear-gradient(140deg,var(--start),var(--end));color:var(--ink)}#pip-status,#pip-elapsed{color:var(--soft)}button{background:var(--control);border-color:var(--line);color:var(--accent)}#pip-task:before{content:"☀  ";color:var(--accent)}[data-tone=sunset] #pip-task:before{content:"◒  "}[data-tone=night] #pip-task:before{content:"☾  "}</style>'+
    '<div id="pip-main"><div id="pip-left"><div id="pip-task">PULSO</div><div id="pip-status">Temporizador flotante</div></div><div id="pip-right"><div id="pip-remaining">—:—</div><div id="pip-elapsed">⏱ 00:00</div></div></div>'+
    '<div class="actions"><button id="pip-toggle">Pausar</button><button id="pip-finish">Guardar sesión</button></div>';
   w.document.getElementById('pip-toggle').addEventListener('click',()=>{if(db.timer){const r=executePulsoClockCommand({kind:'timer',action:db.timer.running?'pause-session':'resume-session'});paintPulsoFloatingWindow();if(!r.ok)w.document.getElementById('pip-status').textContent=r.error;}});
@@ -1517,7 +1518,11 @@ function applyTheme(){
  root.dataset.tone={morning:'sky',afternoon:'sunset',night:'night'}[active];
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',{morning:'#a4dfff',afternoon:'#263f71',night:'#160f11'}[active]);
 }
-function refreshSky(){if(document.visibilityState!=='hidden')applyTheme()}
+function refreshSky(){
+ const prior=document.documentElement.dataset.tone;
+ applyTheme();
+ if(prior!==document.documentElement.dataset.tone){publishPulsoStateV2();paintPulsoFloatingWindow();}
+}
 window.addEventListener('pageshow',refreshSky);
 document.addEventListener('visibilitychange',refreshSky);
 (function scheduleSky(){setTimeout(()=>{scheduleSky();refreshSky()},60000-Date.now()%60000+25)})();
