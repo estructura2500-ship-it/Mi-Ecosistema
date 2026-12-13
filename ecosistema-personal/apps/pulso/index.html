@@ -633,6 +633,106 @@ html:is([data-tone=night],[data-tone=sunset]) .task-sheet-pane:not(.task-sheet-s
  .step-tools button{height:38px;min-width:38px}
 }
 </style>
+<style>
+body.memory-page .topbar{display:none}
+body.memory-page .main{padding-top:clamp(15px,3vh,32px)}
+.mm{--sheet:#fff;--wash:#eff5ff;--sky:#d6f2ff;--cloud:#fff;--accent:#5847cb;--press:#4030a9;--pop:#ffe17c;--line:#c4d9ec;--sub:#466182;--ink:#142f53;--ok:#d3f4e5;--bad:#ffdee1;--slow:#ffeab7;--hint:#bedcea;max-width:860px;margin:0 auto;color:var(--ink)}
+[data-tone=sunset] .mm{--sheet:#213756;--wash:#2c4569;--sky:#433f70;--cloud:#ad7293;--accent:#ffd18b;--press:#e2ac67;--line:#546c92;--sub:#c1d3ef;--ink:#f5f7ff;--hint:#d39e9c}
+[data-tone=night] .mm{--sheet:#231e22;--wash:#342a2b;--sky:#30232d;--cloud:#634755;--accent:#f6c899;--press:#c09066;--line:#745846;--sub:#d9c2b5;--ink:#fff4e4;--hint:#b28265}
+.mm :is(h1,h2,h3,p){margin:0;color:inherit;line-height:1.3}
+.mm h1{font-size:clamp(23px,3.3vw,34px);letter-spacing:-1px}
+.mm-row,.mm-controls,.mm-tabs,.mm-btn,.mm-info span,.mm-progress,.mm-undo,.mm-below{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mm-header,.mm-controls,.mm-info,.mm-item{justify-content:space-between}
+.mm-header{margin-bottom:20px}
+.mm-btn,.mm select,.mm input{border-radius:13px;color:var(--ink);border:1px solid transparent;background:transparent;padding:10px 13px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3;min-height:40px}
+.mm-btn{justify-content:center;gap:6px;transition:transform .15s,background .15s}
+.mm-btn:hover{background:var(--wash);border-color:var(--line)}
+.mm-btn:active{transform:translateY(1px)}
+.mm :is(button,select,input,summary):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mm .mm-primary{background:var(--accent);color:white;box-shadow:0 3px var(--press);padding:11px 17px;font-weight:780}
+[data-theme=dark] .mm .mm-primary{color:#251e28}
+.mm .mm-primary:hover,.mm-face:hover .mm-primary{background:var(--accent);filter:brightness(1.07);transform:translateY(-1px)}
+.mm-controls{margin-bottom:18px}
+.mm-tabs,.mm select,.mm input,.mm-undo,.mm-help{background:var(--sheet);border:1px solid var(--line);border-radius:16px}
+.mm-tabs{padding:4px;gap:3px}
+.mm-tabs b{font-size:12px;border-radius:12px;padding:2px 7px;background:var(--wash)}
+.mm-tabs .mm-active,.mm-soft{background:var(--wash);color:var(--accent)}
+.mm-active b{background:var(--sheet)}
+.mm select{max-width:min(260px,100%);font-weight:600;text-overflow:ellipsis;min-height:46px}
+.mm input{width:100%;font-weight:500;cursor:text}
+.mm .mm-progress{font-size:13px;font-weight:650;flex-wrap:nowrap;margin:0 3px 13px}
+.mm-progress progress{appearance:none;flex:1;min-width:30px;border:0;border-radius:10px;overflow:hidden;height:9px;background:var(--sheet);accent-color:#26ac7b}
+.mm-progress progress::-webkit-progress-bar{background:var(--sheet)}
+.mm-progress progress::-webkit-progress-value{background:#29b580;border-radius:9px}
+.mm-paper,.mm-item{position:relative;border:1px solid var(--line);border-radius:26px;background:var(--sheet);box-shadow:0 5px 0 var(--line),0 13px 30px #132a4712;overflow:hidden}
+.mm-paper{background:radial-gradient(ellipse 32% 39% at 0 0,var(--cloud),transparent),radial-gradient(ellipse 40% 44% at 100% 0,var(--cloud),transparent),linear-gradient(var(--sky),var(--sheet) 55%)}
+.mm-info{padding:16px 20px 0;gap:6px;font-size:13px;font-weight:740}
+.mm-info span{gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.mm-info button{padding:5px 9px;min-height:32px;font-size:13px}
+.mm-face,.mm-answer,.mm-finish{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px clamp(20px,5vw,60px) 38px;gap:14px;min-height:clamp(298px,44vh,465px);overflow-wrap:anywhere}
+.mm-face{background:transparent;border:0;font:inherit;color:inherit;cursor:pointer}
+.mm .mm-face:focus-visible{outline-offset:-5px;border-radius:20px}
+.mm-garden{width:clamp(118px,21vh,172px);height:auto;color:var(--hint)}
+.mm .mm-label{font-size:11px;font-weight:850;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}
+.mm-face strong,.mm-answer strong{font-size:clamp(24px,3vw,38px);font-weight:790;line-height:1.23;letter-spacing:-.75px;white-space:pre-wrap;max-width:100%;text-wrap:balance}
+.mm-face .mm-primary{margin-top:12px;padding:14px 25px;font-size:16px;border-radius:17px}
+.mm-answer{min-height:245px;padding-top:22px}
+.mm-hint,.mm-answer p{white-space:pre-wrap;max-width:100%;font-size:16px;line-height:1.55;color:var(--sub)}
+.mm-hint{color:var(--ink);padding-bottom:12px;font-weight:570}
+.mm-answer p{border-top:1px solid var(--line);padding-top:16px}
+.mm-rate,.mm-intro{text-align:center;margin:24px 0 14px}
+.mm-rate h3{font-size:17px}
+.mm-rate>.mm-btn,.mm-intro button,.mm-below{margin:12px auto;justify-content:center}
+.mm-intro p{font-size:15px}
+.mm-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.mm-scores .mm-btn{flex-direction:column;gap:4px;font-size:15px;border:1px solid #12263515;box-shadow:0 3px #17335325;padding:13px 6px}
+.mm-scores small{font-weight:600;font-size:12px}
+.mm .mm-scores .mm-red{background:var(--bad);color:#8d2741}
+.mm .mm-scores .mm-gold{background:var(--slow);color:#784603}
+.mm .mm-scores .mm-green{background:var(--ok);color:#0d6047}
+.mm-scores button:hover{transform:translateY(-2px)}
+.mm-help{font-size:13px;color:var(--sub);padding:13px 16px;margin-top:17px}
+.mm-help summary{cursor:pointer;font-weight:650}
+.mm-help p{margin-top:9px;line-height:1.55}
+.mm .mm-undo{padding:4px 12px;justify-content:space-between;font-size:13px;gap:4px;margin-bottom:12px}
+.mm-undo button{font-size:13px;color:var(--accent);padding:5px;min-height:32px}
+.mm-finish{padding-top:28px}
+.mm-finish .mm-row{margin-top:10px;justify-content:center}
+.mm-item{display:flex;align-items:center;flex-wrap:wrap;padding:17px 20px;margin:12px 0;gap:12px;border-radius:16px;box-shadow:none}
+.mm-item>div:first-child{flex:1 1 225px;min-width:0;overflow-wrap:anywhere}
+.mm-item h3{font-size:16px;margin-top:5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.mm-item small{color:var(--sub);font-size:12px}
+.mm-item .mm-row{gap:3px}
+.mm-item .mm-btn{font-size:13px;padding:8px 10px}
+.mm p.mm-empty{text-align:center;margin:24px 0}
+#modal:has(#mm-form),#modal:has(#mm-date-form){background:var(--panel);max-height:92dvh;overflow:auto}
+#modal :is(#mm-form,#mm-date-form) label{display:grid;gap:6px;margin:12px 0;font-size:14px;color:var(--text);font-weight:650}
+#modal :is(#mm-form,#mm-date-form) :is(input,textarea){background:var(--panel2);border:1px solid var(--stroke2);border-radius:12px;color:var(--text);padding:11px;font:400 16px/1.45 system-ui;width:100%;min-width:0;resize:vertical}
+#modal #mm-form :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+#mm-delete{margin-right:auto}
+.nb .nb-tools [data-nb=memory]{font-size:13px;gap:5px;color:var(--accent)}
+@media(max-width:760px){
+ body:is(.memory-page,.notes-page) .toast-wrap{bottom:calc(70px + env(safe-area-inset-bottom));width:max-content;max-width:90vw}
+ .mm-header{margin-bottom:15px}
+ .mm-header .mm-btn{font-size:13px;padding:10px 11px}
+ .mm .mm-tabs,.mm select{max-width:100%;width:100%}
+ .mm-tabs .mm-btn{flex:1;min-width:0;padding:8px 3px;font-size:13px}
+ .mm-controls{gap:9px;margin-bottom:14px}
+ .mm select{min-height:40px;padding:7px 11px}
+ .mm .mm-info{padding:12px 12px 0}
+ .mm-paper{border-radius:20px}
+ .mm-face{padding:6px 18px 28px;gap:11px;min-height:270px}
+ .mm-garden{width:126px}
+ .mm-answer{padding:15px 18px 21px;min-height:200px}
+ .mm-scores{gap:6px}
+ .mm-scores .mm-btn{font-size:13px;line-height:1.2;padding:11px 4px}
+ .mm-scores small{font-size:11px}
+ .mm-item{padding:13px}
+ .mm-item .mm-btn{padding-inline:7px}
+ .mm input{font-size:16px}
+ .mm-rate{margin:18px 0 0}
+}
+</style>
 </head>
 <body class="pulso-auth-loading">
 <div id="pulso-auth-loading" role="status"><strong>PULSO</strong><p>Comprobando tu sesión privada…</p><button type="button" onclick="location.reload()">Volver a cargar</button></div>
@@ -656,8 +756,8 @@ const MORNING=[['Bañarme y planificar qué pensar','Estructura','h_shower'],['C
 const HYGIENE_HABITS=[["h_teeth","Cepillarse los dientes","Salud"],["h_floss","Hilo dental","Salud"],["h_shave","Afeitarse","Salud"],["h_cream","Crema","Salud"],["h_sunscreen","Bloqueador","Salud"]];
 const CALENDAR_DEFAULTS=[["h_depilate","Depilarse","Salud",14,"variable","b1","movement"],["h_cut_nails","Cortarse las uñas","Salud",7,"variable","b1","movement"],["h_paint_nails","Pintarse las uñas","Salud",7,"variable","b1","movement"],["h_brows","Arreglarse las cejas","Salud",14,"variable","b1","movement"],["h_wash_hair","Lavarse el cabello","Salud",3,"variable","b1","movement"],["h_pay_cards","Pagar tarjetas de crédito","Negocios",29,"monthly","b2","office"]];
 let calendarDirty=false;
-const NAV=[['hoy','Mi día','home'],['plan','Plan del día','calendar'],['agenda','Agenda','note'],['habitos','Hábitos','check'],['tiempo','Tiempo y objetivos','clock'],['areas','Áreas y metas','target'],['premios','Premios','star'],['datos','Configuración','settings']];
-const iconPaths={note:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M11 9h6m-6 4h5"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',check:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 4 4 6-7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',settings:'<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.5 5.5 7 7m10 10 1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/><circle cx="12" cy="12" r="4"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7m4-7v7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',trend:'<path d="m3 17 6-6 4 4 8-9M15 6h6v6"/>',fire:'<path d="M12 22c-5 0-8-4-8-9 0-4 3-6 4-9 1 4 3 5 3 5s2-3 2-7c4 3 7 8 7 12 0 5-3 8-8 8z"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/>',upload:'<path d="M12 20V8m-5 5 5-5 5 5M4 6V3h16v3"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',reorder:'<path d="M4 7h16M4 12h16M4 17h16"/>',moon:'<path d="M20 15.5A8 8 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/>',star:'<path d="m12 2 3 6 7 .9-5 5 1 7-6-3-6 3 1-7-5-5 7-.9z"/>','check-circle':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',arrow:'<path d="m5 12h14m-6-6 6 6-6 6"/>'};
+const NAV=[['hoy','Mi día','home'],['plan','Plan del día','calendar'],['agenda','Agenda','note'],['memoria','Memoria','memory'],['habitos','Hábitos','check'],['tiempo','Tiempo y objetivos','clock'],['areas','Áreas y metas','target'],['premios','Premios','star'],['datos','Configuración','settings']];
+const iconPaths={memory:'<rect x="7" y="7" width="14" height="14" rx="3"/><path d="M3 16V6a3 3 0 0 1 3-3h10m-2 7 1.15 2.85L18 14l-2.85 1.15L14 18l-1.15-2.85L10 14l2.85-1.15Z"/>',note:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M11 9h6m-6 4h5"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',check:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 4 4 6-7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',settings:'<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.5 5.5 7 7m10 10 1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/><circle cx="12" cy="12" r="4"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7m4-7v7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',trend:'<path d="m3 17 6-6 4 4 8-9M15 6h6v6"/>',fire:'<path d="M12 22c-5 0-8-4-8-9 0-4 3-6 4-9 1 4 3 5 3 5s2-3 2-7c4 3 7 8 7 12 0 5-3 8-8 8z"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/>',upload:'<path d="M12 20V8m-5 5 5-5 5 5M4 6V3h16v3"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',reorder:'<path d="M4 7h16M4 12h16M4 17h16"/>',moon:'<path d="M20 15.5A8 8 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/>',star:'<path d="m12 2 3 6 7 .9-5 5 1 7-6-3-6 3 1-7-5-5 7-.9z"/>','check-circle':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',arrow:'<path d="m5 12h14m-6-6 6 6-6 6"/>'};
 function ic(name, size=18){return '<svg class="ico" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(iconPaths[name]||iconPaths.star)+'</svg>'}
 const nowDate=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const parseDate=s=>new Date(s+'T12:00:00');
@@ -929,7 +1029,7 @@ function nowBlock(){let clock=new Date();let mins=clock.getHours()*60+clock.getM
 function blockTasks(block,date=ui.date){return dayTasks(date).filter(t=>t.block===block).sort((a,b)=>num(a.order)-num(b.order))}
 function setPage(page){ui.page=page;ui.search='';if(page==='relojes'){ui.date=nowDate();ui.month=ui.date.slice(0,7);}const u=new URL(location.href);if(page==='hoy')u.searchParams.delete('view');else u.searchParams.set('view',page);history.replaceState(null,'',u);render();window.scrollTo({top:0,behavior:'smooth'})}
 function toast(msg){let el=document.createElement('div');el.className='toast';el.textContent=msg;document.getElementById('toast-wrap').appendChild(el);setTimeout(()=>el.remove(),3500)}
-function makeNav(){let html=NAV.map(([p,title,ico])=>'<button class="'+(ui.page===p?'active':'')+'" data-page="'+p+'">'+ic(ico)+'<span>'+title+'</span></button>').join('');document.getElementById('sidebar').innerHTML=html;document.getElementById('mobile-nav').innerHTML=NAV.filter(([p])=>p!=='datos').map(([p,title,ico])=>'<button class="'+(ui.page===p?'active':'')+'" data-page="'+p+'">'+ic(ico)+'<span>'+({hoy:'Hoy',plan:'Plan',agenda:'Agenda',habitos:'Hábitos',tiempo:'Tiempo',areas:'Metas',premios:'Premios'}[p])+'</span></button>').join('')}
+function makeNav(){let html=NAV.map(([p,title,ico])=>'<button class="'+(ui.page===p?'active':'')+'" data-page="'+p+'">'+ic(ico)+'<span>'+title+'</span></button>').join('');document.getElementById('sidebar').innerHTML=html;document.getElementById('mobile-nav').innerHTML=NAV.filter(([p])=>p!=='datos').map(([p,title,ico])=>'<button class="'+(ui.page===p?'active':'')+'" data-page="'+p+'">'+ic(ico)+'<span>'+({hoy:'Hoy',plan:'Plan',agenda:'Agenda',memoria:'Memoria',habitos:'Hábitos',tiempo:'Tiempo',areas:'Metas',premios:'Premios'}[p])+'</span></button>').join('')}
 function updateLevel(){let l=lvl();document.getElementById('side-level').textContent='Nivel '+l.level+' · '+(l.level>=8?'Imparable':l.level>=4?'En marcha':'Construyendo');document.getElementById('side-xp').style.width=(l.inLevel/250*100)+'%';document.getElementById('side-xp-sub').textContent=l.inLevel+' / 250 XP · '+l.score+' en total'}
 function h2(title,desc,actions=''){return '<div class="section-head"><div><h2>'+title+'</h2>'+(desc?'<p>'+desc+'</p>':'')+'</div>'+actions+'</div>'}
 function pbar(pct,kind=''){return '<div class="progress '+kind+'"><i style="--w:'+Math.min(100,Math.max(0,pct))+'%"></i></div>'}
@@ -982,7 +1082,7 @@ h2('Objetivos por área','Escribe 0 para no exigir un mínimo. Las horas provien
 function renderDatos(){return '<div class="grid two"><div class="card"><h2 style="margin-top:0">Tus datos, bajo tu control</h2><p class="tagline">El archivo funciona sin conexión. Guarda hábitos, tareas y tiempo en el almacenamiento de tu navegador, en este dispositivo.</p><div class="divider"></div><div class="row"><button class="btn primary" data-action="exportJSON">'+ic('download')+' Descargar respaldo .json</button><button class="btn" data-action="importJSON">'+ic('upload')+' Restaurar respaldo</button></div><input id="import-file" type="file" accept="application/json,.json" hidden><p class="tagline" style="margin-top:16px">Recomendación: guarda un respaldo cada semana y antes de cambiar de equipo, navegador o nombre/ubicación del archivo HTML. El modo incógnito no es adecuado.</p></div><div class="card"><h2 style="margin-top:0">Tu sistema en cifras</h2><div class="row"><span class="pill">'+db.habits.filter(x=>x.active!==false).length+' hábitos</span><span class="pill">'+db.areas.length+' áreas</span><span class="pill">'+Object.keys(db.days).length+' días planificados</span><span class="pill">'+db.sessions.length+' sesiones</span></div><div class="divider"></div><p class="tagline">Los hábitos marcados mediante tareas se calculan en tiempo real: si editas una tarea, su vínculo se actualiza. El tiempo real solo cambia cuando registras una sesión.</p><div class="row"><button class="btn small" data-action="exportCSV">'+ic('download')+' Descargar tiempos .csv</button></div></div></div>'+
 h2('Cómo utilizar PULSO','Una secuencia práctica para que la organización no consuma más tiempo que el trabajo.')+'<div class="grid three"><div class="card"><span class="pill">01 · Planificar</span><h3>Llena tus bloques</h3><p class="tagline">Mantén la rutina fija de 08:00 a 09:30. Decide el resto del día por objetivos y mueve las tareas si surge algo.</p></div><div class="card"><span class="pill redpill">02 · Ejecutar</span><h3>Marca y mide</h3><p class="tagline">Haz clic al terminar cada tarea. Si está vinculada a un hábito, se marcará en el calendario. Anota minutos o usa el cronómetro.</p></div><div class="card"><span class="pill greenpill">03 · Revisar</span><h3>Mira tu avance</h3><p class="tagline">Compara el porcentaje de hábitos por mes y las horas reales por semana, área y objetivo. Ajusta tus mínimos.</p></div></div>'+
 '<div class="card" style="margin-top:16px"><h3 class="mini-panel-title">Tu seguridad y privacidad</h3><p class="tagline">Esta herramienta no envía información a servidores. Si borras los datos del navegador o lo abres desde otra dirección, podrías no ver tus registros anteriores: usa el respaldo JSON para restaurarlos. No se sincroniza automáticamente entre dispositivos.</p><button class="btn danger small" data-action="resetData">Restablecer todos los datos</button></div>'}
-function render(){ensureDay(ui.date);makeNav();updateLevel();document.getElementById('main-date').value=ui.date;let names={agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Tu tablero diario de hábitos, enfoque y progreso.'],plan:['Plan del día','Organiza y reordena sin perder tu estructura horaria.'],habitos:['Hábitos','Constancia medible, día por día.'],tiempo:['Tiempo y objetivos','Transforma minutos reales en decisiones.'],areas:['Metas semanales','Un mínimo de horas para cada prioridad.'],datos:['Configuración','Respaldos y funcionamiento de tu sistema.']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,datos:renderDatos}[ui.page]();updateTimerDock()}
+function render(){ensureDay(ui.date);makeNav();updateLevel();document.getElementById('main-date').value=ui.date;let names={memoria:['Memoria','Repaso espaciado'],agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Tu tablero diario de hábitos, enfoque y progreso.'],plan:['Plan del día','Organiza y reordena sin perder tu estructura horaria.'],habitos:['Hábitos','Constancia medible, día por día.'],tiempo:['Tiempo y objetivos','Transforma minutos reales en decisiones.'],areas:['Metas semanales','Un mínimo de horas para cada prioridad.'],datos:['Configuración','Respaldos y funcionamiento de tu sistema.']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={memoria:renderMemory,agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,datos:renderDatos}[ui.page]();updateTimerDock()}
 function modal(inner){let w=document.getElementById('modal-wrap');w.classList.add('visible');document.getElementById('modal').innerHTML=inner;document.body.style.overflow='hidden';setTimeout(()=>document.getElementById('modal').querySelector('input:not([type="hidden"]),textarea,select')?.focus(),35)}
 function closeModal(){
  const host=document.getElementById('modal');
@@ -1785,7 +1885,7 @@ function renderNotebook(){
  tool('bold','Negrita','<b>B</b>')+tool('italic','Cursiva','<em>I</em>')+tool('underline','Subrayado','<u>U</u>')+tool('strikeThrough','Tachado','<s>S</s>')+'<i></i>'+
  tool('check','Insertar casilla','☑')+tool('insertUnorderedList','Viñetas','• ☰')+tool('insertOrderedList','Lista numerada','1. ☰')+
  tool('link','Añadir o editar enlace','<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m10 14 4-4m-5 1 5-6a4 4 0 0 1 6 6l-4 4M15 13l-5 6a4 4 0 0 1-6-6l4-4"/></svg>')+
- '<i></i>'+tool('undo','Deshacer','↶')+tool('redo','Rehacer','↷')+'</div>'+
+ '<i></i>'+tool('undo','Deshacer','↶')+tool('redo','Rehacer','↷')+tool('memory','Crear tarjeta de Memoria a partir de la selección o la nota',ic('memory',16)+' Memoria')+'</div>'+
  '<div class="nb-bar nb-row" id="nb-find" hidden><input type="search" aria-label="Buscar en esta nota" placeholder="Buscar en esta nota…"><small aria-live="polite"></small>'+tool('prev','Coincidencia anterior','↑')+tool('next','Coincidencia siguiente','↓')+tool('close','Cerrar búsqueda','×')+'</div>'+
  '<form class="nb-bar nb-row" id="nb-link" hidden><input aria-label="Texto del enlace" placeholder="Texto"><input aria-label="Dirección del enlace" placeholder="https://…" inputmode="url" required><button class="nb-primary">Aplicar</button><a class="nb-go" target="_blank" rel="noopener noreferrer">Abrir ↗</a>'+tool('unlink','Quitar enlace','Quitar')+tool('close','Cerrar enlace','×')+'</form>'+
  '<div class="nb-body" role="textbox" aria-label="Contenido de la nota" aria-multiline="true" data-placeholder="Escribe aquí…" contenteditable="true" spellcheck="true"></div>'+
@@ -1961,6 +2061,7 @@ function mountNotebook(){
     if(noteNarrow.matches)$(notebook.detail?'.nb-head [data-nb=sidebar]':'.nb-side [data-nb=sidebar]').focus({preventScroll:true});
     break;
    }
+   case 'memory':remember();memoryEditor(null,range?.toString().trim()||editor.innerText.trim());break;
    case 'fullscreen':toggleNoteScreen();break;
    case 'pin':current.pinned=!current.pinned;persist();break;
    case 'delete':
@@ -1984,7 +2085,7 @@ function mountNotebook(){
 }
 
 
-function render(){if(notebook.full&&ui.page!=='agenda')leaveNoteScreen();ensureDay(ui.date);makeNav();updateLevel();applyTheme();document.body.classList.toggle('notes-page',ui.page==='agenda');document.body.classList.toggle('pulso-clocks-view',ui.page==='relojes');document.getElementById('main-date').value=ui.date;let names={agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Solo lo pendiente: tus pasos de hoy'],plan:['Plan del día','Agenda flexible, con tiempos reales'],habitos:['Hábitos','Tu promedio mensual es más importante que la racha'],tiempo:['Productividad','Tiempo productivo y tiempo extra'],areas:['Áreas y metas','Mínimos, objetivos y 105 horas disponibles'],premios:['Premios','Convierte tu progreso en recompensas'],relojes:['Relojes','Temporizador y cronómetro independientes'],datos:['Configuración','Modo claro, modo oscuro y respaldos']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,premios:renderRewards,relojes:renderMobileClocks,datos:renderDatos}[ui.page]();if(ui.page==='agenda')mountNotebook();if(ui.page==='areas')applyAreaFilters();updateTimerDock()}
+function render(){if(notebook.full&&ui.page!=='agenda')leaveNoteScreen();ensureDay(ui.date);makeNav();updateLevel();applyTheme();document.body.classList.toggle('notes-page',ui.page==='agenda');document.body.classList.toggle('memory-page',ui.page==='memoria');if(ui.page!=='memoria'){study.id='';study.shown=false;study.undo=null;}document.body.classList.toggle('pulso-clocks-view',ui.page==='relojes');document.getElementById('main-date').value=ui.date;let names={memoria:['Memoria','Repaso espaciado'],agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Solo lo pendiente: tus pasos de hoy'],plan:['Plan del día','Agenda flexible, con tiempos reales'],habitos:['Hábitos','Tu promedio mensual es más importante que la racha'],tiempo:['Productividad','Tiempo productivo y tiempo extra'],areas:['Áreas y metas','Mínimos, objetivos y 105 horas disponibles'],premios:['Premios','Convierte tu progreso en recompensas'],relojes:['Relojes','Temporizador y cronómetro independientes'],datos:['Configuración','Modo claro, modo oscuro y respaldos']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={memoria:renderMemory,agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,premios:renderRewards,relojes:renderMobileClocks,datos:renderDatos}[ui.page]();if(ui.page==='agenda')mountNotebook();if(ui.page==='areas')applyAreaFilters();updateTimerDock()}
 function exportCSV(){let rows=[['Fecha','Hora inicio','Área','Objetivo','Tarea','Minutos productivos','Minutos extra no productivos','Minutos totales','Tipo','Nota']];db.sessions.forEach(s=>rows.push([s.date,s.startTime||'',s.area||'',s.objective||'',s.title||'',(num(s.seconds)/60).toFixed(2),(num(s.nonProductiveSeconds)/60).toFixed(2),((num(s.seconds)+num(s.nonProductiveSeconds))/60).toFixed(2),s.kind||'',s.note||'']));let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'PULSO_tiempos_'+nowDate()+'.csv')}
 function resetData(){if(!confirm('¿Borrar todos los registros y preferencias de PULSO?'))return;if(!confirm('¿Descargaste un respaldo? Esta acción no se puede deshacer.'))return;db=makeDefault();normalize();applyTheme();save();render();toast('Sistema restablecido')}
 function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><p class="tagline">Por defecto, todo será productivo. Solo indica minutos no productivos si los identificas durante la sesión.</p><div class="field"><label>Minutos no productivos dentro del tiempo cronometrado (opcional)</label><input name="extra" type="number" min="0" max="'+Math.round(seconds/60*100)/100+'" step="0.01" value="0"></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+(t.startedAt?new Date(t.startedAt).toTimeString().slice(0,5):'')+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
@@ -2002,6 +2103,179 @@ function restoreFile(file){if(!file)return;let reader=new FileReader();reader.on
 
 // Main interactions by event delegation
 const root=document.getElementById('shell');
+// One local calendar per card. Only the short retry uses elapsed time.
+const study={tab:'review',deck:'',query:'',id:'',shown:false,undo:null,stamp:''};
+const memoryCards=()=>Array.isArray(db.memoryCards)?db.memoryCards:[];
+const memoryCard=id=>memoryCards().find(c=>c.id===id);
+const memoryDue=c=>c.retryAt?c.retryAt<=Date.now():c.due<=nowDate();
+const memoryDays=c=>c.level<2?1:c.level+1;
+function memoryDate(c){
+ const today=nowDate();
+ const date=c.retryAt?localStudyDate(new Date(c.retryAt)):c.due;
+ let label=date===today?'Hoy':date===datePlus(today,1)?'Mañana':parseDate(date).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:today.slice(0,4)===date.slice(0,4)?undefined:'numeric'});
+ if(c.retryAt)label+=' · '+new Date(c.retryAt).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
+ return label;
+}
+function localStudyDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function memoryDecks(){return [...new Set(memoryCards().map(c=>c.deck))].sort((a,b)=>a.localeCompare(b,'es'))}
+function memorySet(){return memoryCards().filter(c=>!study.deck||c.deck===study.deck).sort((a,b)=>(a.retryAt||parseDate(a.due).setHours(0))-(b.retryAt||parseDate(b.due).setHours(0))||a.created-b.created)}
+function memorySave(next){
+ const old=db.memoryCards;db.memoryCards=next;save();
+ if(!storageOK){db.memoryCards=old;return false}
+ return true;
+}
+function refreshMemory(focus=''){
+ if(ui.page!=='memoria')return;
+ const content=document.getElementById('content');
+ content.innerHTML=renderMemory();
+ if(focus)content.querySelector(focus)?.focus({preventScroll:true});
+}
+function memoryNext(){
+ study.id='';study.shown=false;study.preview=false;
+ refreshMemory('[data-mem=reveal]');
+ if(study.tab==='review'&&window.scrollY>0)window.scrollTo(0,0);
+}
+function memoryButton(key,label,cls='',id=''){
+ return '<button type="button" class="mm-btn '+cls+'" data-mem="'+key+'" data-card="'+E(id)+'">'+label+'</button>';
+}
+function memoryGarden(level){
+ const tall=level>1;
+ return '<svg class="mm-garden" aria-hidden="true" viewBox="0 0 172 110" fill="none">'+
+ '<path d="M4 68h33M13 59h30m89-13h29m-22-8h14" stroke="currentColor" opacity=".4" stroke-width="4" stroke-linecap="round"/>'+
+ '<path d="m27 26 3 8 8 3-8 3-3 8-3-8-8-3 8-3zm112 36 3 7 7 2-7 3-3 7-3-7-7-3 7-2z" fill="#ffbc35"/>'+
+ '<ellipse cx="86" cy="99" rx="46" ry="6" fill="currentColor" opacity=".23"/>'+
+ '<path d="M87 51Q80 30 98 16" stroke="#248060" stroke-width="5" stroke-linecap="round"/>'+
+ '<path d="M87 33C83 14 99 4 123 6c-1 22-17 32-36 27" fill="#35bd78"/><path d="M84 37C87 20 70 9 52 14c3 18 17 25 32 23" fill="#83d94b"/>'+
+ (tall?'<path d="M86 47Q94 30 115 39Q104 54 86 47" fill="#7dd842"/>':'')+
+ '<path d="M50 74Q50 41 86 41t36 33q0 25-36 25T50 74" fill="#ec9a24"/><path d="M50 69Q54 39 86 39t36 30q0 24-36 24T50 69" fill="#ffda56"/>'+
+ '<path d="M62 55q6-8 17-8" stroke="#fff4ae" stroke-width="6" stroke-linecap="round"/>'+
+ '<g stroke="#362751" stroke-linecap="round" stroke-width="5"><path d="M72 65v5m28-5v5"/><path d="M81 73q5 7 10 0" stroke-width="3"/></g><g fill="#ff956a"><ellipse cx="64" cy="76" rx="6" ry="3"/><ellipse cx="108" cy="76" rx="6" ry="3"/></g></svg>';
+}
+function memoryLibrary(cards){
+ const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const q=clean(study.query.trim());
+ const matches=cards.filter(c=>!q||clean([c.front,c.back,c.note,c.deck].join(' ')).includes(q));
+ return matches.map(c=>'<article class="mm-item"><div><small>'+E(c.deck)+' · '+(memoryDue(c)?'Por repasar':E(memoryDate(c)))+'</small><h3>'+E(c.front)+'</h3></div><div class="mm-row">'+
+ memoryButton('practice','Repasar','mm-soft',c.id)+memoryButton('edit','Editar','',c.id)+memoryButton('date','Cambiar fecha','',c.id)+'</div></article>').join('')||'<p class="mm-empty">'+(q?'No se encontraron tarjetas.':'Todavía no hay tarjetas en esta colección.')+'</p>';
+}
+function memoryReview(cards,due){
+ const current=(study.preview?cards:due).find(c=>c.id===study.id);
+ const c=current||due[0],demo=!memoryCards().length;
+ const done=cards.filter(x=>x.last===nowDate()&&!memoryDue(x)).length;
+ const total=done+due.length;
+ if(!c&&!demo){study.id='';study.shown=false;study.preview=false;return '<div class="mm-paper mm-finish">'+memoryGarden(4)+'<h2>'+(cards[0].retryAt?'Pausa entre repasos':'¡Al día!')+'</h2><p>Próximo repaso</p><strong>'+E(memoryDate(cards[0]))+'</strong><div class="mm-row">'+memoryButton('library','Ver mis tarjetas','mm-soft')+memoryButton('add','Nueva tarjeta','mm-primary')+'</div></div>';}
+ const id=c?.id||'sample';
+ if(study.id!==id){study.id=id;study.shown=false;study.preview=false}
+ const shown=study.shown;
+ const front=demo?'¿Cómo se dice «hasta mañana» en francés?':c.front;
+ const back=demo?'À demain !':c.back;
+ const note=demo?'Puedes añadir aquí una explicación o una frase de ejemplo.':c.note;
+ const days=c?memoryDays(c):1;
+ const pace=days===1?'Mañana':'En '+days+' días';
+ const progress=demo?'':('<div class="mm-progress"><span>Repaso de hoy</span><progress value="'+done+'" max="'+Math.max(total,1)+'"></progress><b>'+done+' / '+total+'</b></div>');
+ return progress+'<article class="mm-paper">'+
+ '<div class="mm-row mm-info"><span>'+ic('memory',16)+E(demo?'Ejemplo · Francés':c.deck)+'</span>'+(demo?'':memoryButton('edit',ic('edit',14)+' Editar','',c.id))+'</div>'+
+ (!shown?'<button type="button" class="mm-face" data-mem="reveal">'+memoryGarden(c?.level||0)+'<span class="mm-label">Pista</span><strong dir="auto">'+E(front)+'</strong><span class="mm-btn mm-primary">Mostrar respuesta '+ic('arrow',17)+'</span></button>':
+ '<div class="mm-answer" aria-live="polite"><div class="mm-hint" dir="auto">'+E(front)+'</div><span class="mm-label">Respuesta</span><strong dir="auto">'+E(back)+'</strong>'+(note?'<p dir="auto">'+E(note)+'</p>':'')+'</div>')+'</article>'+
+ (demo?'<div class="mm-intro"><p>Una pista por delante, tu respuesta por detrás.</p>'+memoryButton('add','Crear mi primera tarjeta','mm-primary')+(shown?memoryButton('again','Volver a la pista'):'')+'</div>':
+ shown?'<div class="mm-rate"><h3>¿Cómo te fue?</h3><div class="mm-scores">'+
+ memoryButton('miss','No la recordé<small>En 10 min</small>','mm-red',id)+memoryButton('hard','Con esfuerzo<small>Mañana</small>','mm-gold',id)+memoryButton('good','La recordé<small>'+pace+'</small>','mm-green',id)+'</div>'+memoryButton('date',ic('calendar',16)+' Elegir otra fecha','',id)+'</div>':
+ '<div class="mm-below">'+memoryButton('date',ic('calendar',16)+' Cambiar fecha','',id)+(current&&!memoryDue(c)?memoryButton('review','Volver a hoy'):'')+'</div>');
+}
+function renderMemory(){
+ const decks=memoryDecks();
+ if(study.deck&&!decks.includes(study.deck))study.deck='';
+ const cards=memorySet(),due=cards.filter(memoryDue),lib=study.tab==='library';
+ study.stamp=nowDate()+'|'+due.length;
+ const undo=study.undo;
+ return '<section class="mm" aria-label="Memoria"><header class="mm-row mm-header"><h1>Memoria</h1>'+memoryButton('add',ic('plus',17)+' Nueva tarjeta','mm-primary')+'</header>'+
+ '<div class="mm-row mm-controls"><div class="mm-tabs">'+memoryButton('review','Repasar <b>'+due.length+'</b>',lib?'':'mm-active')+memoryButton('library','Mis tarjetas <b>'+cards.length+'</b>',lib?'mm-active':'')+'</div>'+
+ (decks.length?'<select aria-label="Filtrar por colección" id="mm-deck"><option value="">Todas las colecciones</option>'+decks.map(d=>'<option '+(d===study.deck?'selected':'')+' value="'+E(d)+'">'+E(d)+'</option>').join('')+'</select>':'')+'</div>'+
+ (undo&&memoryCard(undo.before.id)===undo.after?'<div class="mm-undo" role="status">Próximo repaso · '+E(memoryDate(undo.after))+memoryButton('undo','Deshacer')+'</div>':'')+
+ (lib?'<input type="search" id="mm-query" aria-label="Buscar tarjetas" placeholder="Buscar en pistas, respuestas o notas…" value="'+E(study.query)+'"><div id="mm-list">'+memoryLibrary(cards)+'</div>':memoryReview(cards,due))+
+ '<details class="mm-help"><summary>¿Cómo se programan los repasos?</summary><p>Al acertar, los intervalos son de 1, 1, 3, 4 y 5 días. Después, cada acierto añade un día más. Con esfuerzo vuelves mañana y retrocedes un nivel. Si olvidas la respuesta, vuelves en 10 minutos y empiezas de nuevo. Al elegir una fecha conservas tu nivel.</p></details></section>';
+}
+function memoryEditor(c,excerpt){
+ modal(modalHead(c?'Editar tarjeta':'Nueva tarjeta')+
+ '<form id="mm-form"><label>Pista<textarea name="front" rows="2" required placeholder="Una pregunta o una palabra clave">'+E(c?.front||'')+'</textarea></label>'+
+ '<label>Respuesta<textarea name="back" rows="3" required placeholder="Lo que quieres recordar">'+E(c?.back||excerpt||'')+'</textarea></label>'+
+ '<label>Nota opcional<textarea name="note" rows="2" placeholder="Ejemplo, explicación o contexto">'+E(c?.note||'')+'</textarea></label>'+
+ '<label>Colección<input name="deck" list="mm-decks" maxlength="60" value="'+E(c?.deck||study.deck||'General')+'" placeholder="Ej. Francés"></label><datalist id="mm-decks">'+memoryDecks().map(d=>'<option value="'+E(d)+'"></option>').join('')+'</datalist>'+
+ '<div class="modal-actions">'+(c?'<button type="button" class="btn danger" id="mm-delete">Eliminar</button>':'')+'<button type="button" class="btn" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Guardar tarjeta</button></div></form>');
+ const f=document.getElementById('mm-form');
+ function unchanged(){if(!c||memoryCard(c.id)===c)return true;toast('La tarjeta cambió. Vuelve a abrirla.');return false}
+ if(c)f.querySelector('#mm-delete').onclick=()=>{
+  if(!unchanged()||!confirm('¿Eliminar esta tarjeta y su progreso?'))return;
+  if(memorySave(memoryCards().filter(x=>x!==c))){closeModal();study.undo=null;memoryNext()}
+ };
+ f.onsubmit=e=>{
+  e.preventDefault();e.stopPropagation();if(!unchanged())return;
+  const read=k=>f.elements[k].value.trim(),front=read('front'),back=read('back');
+  if(!front||!back){toast('Escribe una pista y su respuesta.');return}
+  const card={...(c||{id:aid(),level:0,created:Date.now(),due:nowDate()}),deck:read('deck')||'General',front,back,note:read('note')};
+  if(!memorySave(c?memoryCards().map(x=>x===c?card:x):[...memoryCards(),card]))return;
+  closeModal();study.undo=null;
+  if(ui.page==='memoria'){
+   if(study.deck)study.deck=card.deck;
+   study.query='';study.shown=false;
+   if(!c){study.id=card.id;study.preview=false;}
+   refreshMemory();
+  }
+  toast(c?'Tarjeta actualizada':'Tarjeta guardada en Memoria');
+ };
+}
+function memorySchedule(c,grade,date){
+ if(memoryCard(c.id)!==c){toast('La tarjeta cambió. Revisa el repaso.');return false}
+ const next={...c,retryAt:null},today=nowDate();
+ if(date)next.due=date;
+ else if(grade==='miss'){next.level=0;next.retryAt=Date.now()+600000;next.due=localStudyDate(new Date(next.retryAt))}
+ else if(grade==='hard'){next.level=Math.max(0,c.level-1);next.due=datePlus(today,1)}
+ else if(grade==='good'){next.due=datePlus(today,memoryDays(c));next.level=c.level+1}
+ else return false;
+ if(!date||(study.tab==='review'&&study.shown&&study.id===c.id))next.last=today;
+ if(!memorySave(memoryCards().map(x=>x===c?next:x)))return false;
+ study.undo={before:c,after:next};memoryNext();return true;
+}
+function memoryPick(c){
+ modal(modalHead('Próximo repaso')+'<form id="mm-date-form"><label>Volver a mostrar el día<input type="date" name="when" required min="'+nowDate()+'" value="'+(memoryDue(c)?datePlus(nowDate(),1):E(c.due))+'"></label><div class="mm-row">'+[1,3,7,14,30].map(n=>'<button class="btn small" type="button" data-delay="'+n+'">'+(n===1?'Mañana':n+' días')+'</button>').join('')+'</div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Cancelar</button><button class="btn primary" type="submit">Programar</button></div></form>');
+ const form=document.getElementById('mm-date-form');
+ form.onclick=e=>{const n=e.target.dataset.delay;if(n)form.elements.when.value=datePlus(nowDate(),Number(n))};
+ form.onsubmit=e=>{
+  e.preventDefault();e.stopPropagation();
+  const date=e.target.elements.when.value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<nowDate()){toast('Elige hoy o una fecha posterior.');return}
+  if(memorySchedule(c,null,date))closeModal();
+ };
+}
+root.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-mem]');if(!btn||!btn.isConnected)return;
+ const action=btn.dataset.mem,c=memoryCard(btn.dataset.card);
+ if(action==='add')return memoryEditor(null);
+ if(action==='edit'&&c)return memoryEditor(c);
+ if(action==='date'&&c)return memoryPick(c);
+ if(action==='undo'){
+  const u=study.undo;if(!u||memoryCard(u.before.id)!==u.after)return;
+  if(!memorySave(memoryCards().map(x=>x===u.after?u.before:x)))return;
+  study.undo=null;study.id=u.before.id;study.shown=false;study.preview=!memoryDue(u.before);refreshMemory();return;
+ }
+ if(action==='library'||action==='review'){study.tab=action;memoryNext();return}
+ if(action==='practice'&&c){study.tab='review';study.id=c.id;study.shown=false;study.preview=true;refreshMemory();window.scrollTo(0,0);return}
+ if(action==='reveal'||action==='again'){study.shown=action==='reveal';refreshMemory();return}
+ if(c&&study.shown&&study.id===c.id)memorySchedule(c,action);
+});
+root.addEventListener('input',e=>{
+ if(e.target.id==='mm-query'){study.query=e.target.value;document.getElementById('mm-list').innerHTML=memoryLibrary(memorySet())}
+});
+root.addEventListener('change',e=>{
+ if(e.target.id==='mm-deck'){study.deck=e.target.value;study.query='';memoryNext()}
+});
+function wakeMemory(){
+ if(ui.page!=='memoria'||document.hidden||document.querySelector('.modal-wrap.visible,#mm-query:focus'))return;
+ if(study.stamp!==nowDate()+'|'+memorySet().filter(memoryDue).length)refreshMemory();
+}
+setInterval(wakeMemory,10000);
+document.addEventListener('visibilitychange',wakeMemory);
+
 root.addEventListener('click',ev=>{let p=ev.target.closest('[data-page]');if(p){setPage(p.dataset.page);return}let b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id=b.dataset.id;switch(a){case'prevDate':ui.date=datePlus(ui.date,-1);ui.month=ui.date.slice(0,7);render();break;case'nextDate':ui.date=datePlus(ui.date,1);ui.month=ui.date.slice(0,7);render();break;case'goToday':ui.date=nowDate();ui.month=ui.date.slice(0,7);render();break;case'newTask':taskModal();break;case'newSuperTask':{taskModal(null,nowBlock()||'b2');const form=document.querySelector('#task-form');form.querySelector('[data-super]').click();form.elements.title.focus();break;}case'pulsoAccount':if(window.EcosistemaCloud){window.EcosistemaCloud.open();}else{toast('No se cargó el módulo de cuenta. Actualiza la página.');}break;case'pulsoImport':pulsoImportModal();break;case'newTaskBlock':taskModal(null,b.dataset.block);break;case'editTask':taskModal(id);break;case'focusTask':ui.page='plan';render();setTimeout(()=>{let target=document.querySelector('[data-task="'+id+'"]');target?.scrollIntoView({behavior:'smooth',block:'center'});target?.animate([{background:'#3b5d98'},{background:'#0e1a2d'}],{duration:1600})},35);break;case'openBlock':ui.page='plan';render();setTimeout(()=>document.querySelector('[data-block-card="'+b.dataset.block+'"]')?.scrollIntoView({behavior:'smooth',block:'center'}),30);break;case'moveTask':moveTask(id,num(b.dataset.dir));break;case'moveTaskNow':moveTaskNow(id);break;case'logQuick':quickLog(id);break;case'startTaskTimer':{
  const field=b.closest('.task-inline-sheet')?.querySelector('[data-inline-field="estimate"]');
  if(field&&!field.reportValidity())break;
