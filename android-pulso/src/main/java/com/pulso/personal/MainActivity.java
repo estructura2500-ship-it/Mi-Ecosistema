@@ -20,6 +20,11 @@ public class MainActivity extends Activity {
  static JSONObject state;
  static long stateAt=0;
  WebView web;
+ LinearLayout layout,bar;
+ Button floating,update;
+ View divider;
+ int paintedSky=-1;
+ String appearance="auto";
  UpdateManager updates;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean resumed=false, ready=false, requestedOverlay=false;
@@ -32,16 +37,17 @@ public class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle b){
   super.onCreate(b); current=new WeakReference<>(this);
-  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(PulsoSkin.BG);
+  appearance=getSharedPreferences("appearance",MODE_PRIVATE).getString("mode","auto");
+  layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(PulsoSkin.BG);
   getWindow().setStatusBarColor(PulsoSkin.BG);
   getWindow().setNavigationBarColor(PulsoSkin.BG);
   getWindow().getDecorView().setSystemUiVisibility(0);
   // Agenda and navigation are shared with the web; this row is only for Android controls.
-  LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
+  bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
   bar.setPadding(PulsoSkin.dp(this,12),PulsoSkin.dp(this,5),PulsoSkin.dp(this,12),PulsoSkin.dp(this,5));
   bar.setBackgroundColor(PulsoSkin.BG);
-  Button floating=PulsoSkin.button(this,"Relojes flotantes",12,PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE);
-  Button update=PulsoSkin.button(this,"Actualizar app",12,PulsoSkin.MUTED,PulsoSkin.PANEL,PulsoSkin.STROKE);
+  floating=PulsoSkin.button(this,"Relojes flotantes",12,PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE);
+  update=PulsoSkin.button(this,"Actualizar app",12,PulsoSkin.MUTED,PulsoSkin.PANEL,PulsoSkin.STROKE);
   floating.setContentDescription("Activar o cerrar los relojes flotantes de Android");
   update.setContentDescription("Buscar actualizaciones de PULSO");
   LinearLayout.LayoutParams primary=new LinearLayout.LayoutParams(0,-2,1);
@@ -49,9 +55,9 @@ public class MainActivity extends Activity {
   bar.addView(floating,primary);
   bar.addView(update,new LinearLayout.LayoutParams(0,-2,1));
   layout.addView(bar);
-  View divider=new View(this);divider.setBackgroundColor(PulsoSkin.STROKE);
+  divider=new View(this);divider.setBackgroundColor(PulsoSkin.STROKE);
   layout.addView(divider,new LinearLayout.LayoutParams(-1,PulsoSkin.dp(this,1)));
-  web=new WebView(this);web.setBackgroundColor(PulsoSkin.BG);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
+  web=new WebView(this);web.setBackgroundColor(PulsoSkin.BG);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);paintAppearance();
   WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebChromeClient(new WebChromeClient(){
    @Override public boolean onJsPrompt(WebView v,String url,String message,String value,JsPromptResult result){
@@ -87,6 +93,25 @@ public class MainActivity extends Activity {
   updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));update.setOnLongClickListener(v->{updates.installationHelp();return true;});
   web.loadUrl(URL+"?view=plan");handler.post(poll);
  }
+ void paintAppearance(){
+  if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
+   String mode=state.optString("skyMode","auto");
+   if(!mode.equals(appearance)){
+    appearance=mode;getSharedPreferences("appearance",MODE_PRIVATE).edit().putString("mode",mode).apply();
+   }
+  }
+  int sky=PulsoSkin.currentSky(appearance);
+  if(sky==paintedSky)return;
+  paintedSky=sky;
+  int bg=PulsoSkin.color(sky,PulsoSkin.BG),edge=PulsoSkin.color(sky,PulsoSkin.STROKE);
+  layout.setBackgroundColor(bg);bar.setBackgroundColor(bg);web.setBackgroundColor(bg);divider.setBackgroundColor(edge);
+  getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
+  int flags=getWindow().getDecorView().getSystemUiVisibility();
+  int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+  getWindow().getDecorView().setSystemUiVisibility(sky==0?flags|light:flags&~light);
+  PulsoSkin.paintButton(this,floating,PulsoSkin.color(sky,PulsoSkin.BLUE),PulsoSkin.color(sky,PulsoSkin.BLUE_SURFACE),PulsoSkin.color(sky,PulsoSkin.BLUE_STROKE));
+  PulsoSkin.paintButton(this,update,PulsoSkin.color(sky,PulsoSkin.MUTED),PulsoSkin.color(sky,PulsoSkin.PANEL),edge);
+ }
  void alarmStatus(){
   if(!ready||!trusted(web.getUrl()))return;
   boolean exact=PlanAlarm.exact(this),alerts=PlanAlarm.notifications(this);
@@ -115,9 +140,10 @@ public class MainActivity extends Activity {
   web.evaluateJavascript("(function(){if(!window.__pulsoNativeListening){window.__pulsoNativeListening=true;window.addEventListener('message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.source==='PULSO_APP_TIMER_V2')window.__pulsoNativeState=e.data.state;});}window.postMessage({source:'PULSO_FLOAT_EXTENSION_V2',action:'request-state'},location.origin);})()",null);
  }
  Runnable poll=new Runnable(){public void run(){
+  paintAppearance();
   if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())&&!clockCommandPending){
    alarmStatus();installListener();
-   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());}}}catch(Exception ignored){}});
+   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;paintAppearance();stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());}}}catch(Exception ignored){}});
 
   }
   handler.postDelayed(this,1000);
@@ -130,7 +156,7 @@ public class MainActivity extends Activity {
   startOverlay();
  }
  void startOverlay(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},30);}startForegroundService(new Intent(this,ClockService.class));}
- @Override protected void onResume(){super.onResume();resumed=true;if(updates!=null)updates.resume();if(web!=null){web.onResume();alarmStatus();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this)&&(updates==null||!updates.isRequired())&&state!=null&&!state.optBoolean("locked",false))startOverlay();}}
+ @Override protected void onResume(){super.onResume();resumed=true;paintAppearance();if(updates!=null)updates.resume();if(web!=null){web.onResume();alarmStatus();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this)&&(updates==null||!updates.isRequired())&&state!=null&&!state.optBoolean("locked",false))startOverlay();}}
  @Override protected void onPause(){resumed=false;super.onPause();}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==81&&updates!=null)updates.installerReturned(result);}
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}

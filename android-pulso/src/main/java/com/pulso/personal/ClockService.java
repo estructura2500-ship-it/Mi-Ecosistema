@@ -20,42 +20,10 @@ public class ClockService extends Service{
  TextView grip;
  int currentSky(){
   JSONObject state=MainActivity.state;
-  String mode=state==null?"auto":state.optString("skyMode","auto");
-  if("night".equals(mode))return 2;
-  if("afternoon".equals(mode))return 1;
-  if("morning".equals(mode))return 0;
-  int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-  return hour>=7&&hour<14?0:hour>=14&&hour<20?1:2;
+  String mode=state!=null&&!state.optBoolean("locked")?state.optString("skyMode","auto"):getSharedPreferences("appearance",MODE_PRIVATE).getString("mode","auto");
+  return PulsoSkin.currentSky(mode);
  }
- int color(int base){
-  if(sky<=0)return base;
-  boolean night=sky==2;
-  switch(base){
-   case PulsoSkin.BG:return night?0xff120f11:0xff142846;
-   case PulsoSkin.PANEL:return night?0xff261f23:0xff243d60;
-   case PulsoSkin.PANEL2:return night?0xff392b2b:0xff344d75;
-   case PulsoSkin.PANEL3:return night?0xff1b171a:0xff1b3152;
-   case PulsoSkin.STROKE:return night?0xff745b52:0xff647da1;
-   case PulsoSkin.TEXT:return night?0xfffff4e4:0xfff4f8ff;
-   case PulsoSkin.MUTED:return night?0xffdcc5bb:0xffc6dbf5;
-   case PulsoSkin.BLUE:return night?0xffffce98:0xffffd69b;
-   case PulsoSkin.BLUE_SURFACE:return night?0xff553a2e:0xff574156;
-   case PulsoSkin.BLUE_STROKE:return night?0xff9e775d:0xffba8b87;
-   case PulsoSkin.GREEN:return night?0xff96e1be:0xff90f1dd;
-   case PulsoSkin.GREEN_SURFACE:case 0xffc8f3e8:return night?0xff213a35:0xff224852;
-   case PulsoSkin.GREEN_STROKE:return night?0xff537f72:0xff558c90;
-   case PulsoSkin.RED:return night?0xffffa7ac:0xffffb9c0;
-   case PulsoSkin.RED_SURFACE:return night?0xff512932:0xff593044;
-   case PulsoSkin.RED_STROKE:return 0xffb76b7e;
-   case 0xff785509:return color(PulsoSkin.BLUE);
-   case 0xff183957:return color(PulsoSkin.TEXT);
-   case 0xff116853:return color(PulsoSkin.GREEN);
-   case 0xff1573a5:return color(PulsoSkin.BLUE);
-   case 0xfffff3bf:return color(PulsoSkin.PANEL2);
-   case 0xffe8d48b:return color(PulsoSkin.STROKE);
-   default:return base;
-  }
- }
+ int color(int base){return PulsoSkin.color(sky,base);}
  Button themedButton(String caption,int size,int ink,int surface,int edge){
   Button b=PulsoSkin.button(this,caption,size,color(ink),color(surface),color(edge));
   b.setTag(new int[]{ink,surface,edge});
@@ -91,7 +59,7 @@ public class ClockService extends Service{
  Handler handler=new Handler(Looper.getMainLooper());
  TextView timerValue,watchValue,timerTitle,watchTitle,timerMode,watchMode,status;
  LinearLayout timerRow,watchRow,details;
- Button pauseTimer,pauseWatch;
+ Button pauseTimer,pauseWatch,objectiveToggle;
  String structure="";boolean expanded=false;
  @Override public IBinder onBind(Intent i){return null;}
  int dp(int n){return PulsoSkin.dp(this,n);}
@@ -163,7 +131,7 @@ public class ClockService extends Service{
   micro=label("",17);micro.setGravity(Gravity.CENTER);micro.setMinHeight(dp(38));
   micro.setTypeface(Typeface.MONOSPACE);micro.setMaxLines(2);
   micro.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
-  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else {int saved=prefs.getInt("size",1);layoutSize(saved==3?0:saved);expanded=activeTask(clock("timer"))!=null;structure="";paint();}});
+  micro.setOnClickListener(v->{if(ringing){quiet();paint();}else {int saved=prefs.getInt("size",1);layoutSize(saved==3?0:saved);expanded=false;structure="";paint();}});
   micro.setOnTouchListener(new View.OnTouchListener(){
    int x,y;float rx,ry;boolean dragged;
    public boolean onTouch(View v,MotionEvent e){
@@ -203,6 +171,8 @@ public class ClockService extends Service{
   layoutSize(size);
  }
  void layoutSize(int size){
+  expanded=false;structure="";
+  if(details!=null)details.setVisibility(View.GONE);
   boolean small=size==3;
   options.setVisibility(View.GONE);
   full.setVisibility(small?View.GONE:View.VISIBLE);
@@ -326,7 +296,8 @@ public class ClockService extends Service{
   LinearLayout actions=new LinearLayout(this);row.addView(actions,spaced());
   String kind=watch?"stopwatch":"timer";
   if(!watch){
-   action(actions,control("◎","Ver objetivo y pasos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->toggleSteps()));
+   objectiveToggle=control("▾","Mostrar objetivo y pasos",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->toggleSteps());
+   action(actions,objectiveToggle);
    action(actions,control("+1","Añadir un minuto",accent,PulsoSkin.PANEL,PulsoSkin.STROKE,()->command("extend-timer",kind,1)));
   }
   Button pause=control("Ⅱ","Pausar reloj",accent,surface,stroke,()->{
@@ -384,9 +355,14 @@ public class ClockService extends Service{
   if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
   MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
   status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
-  JSONObject task=activeTask(t);String signature=(expanded?"1":"0")+(task==null?"":task.toString())+fresh();
+  JSONObject task=activeTask(t);
+  String taskKey=task==null?"":task.optString("date")+":"+task.optString("id");
+  if(!taskKey.equals(stepsFor))expanded=false;
+  objectiveToggle.setText(expanded?"▴":"▾");
+  objectiveToggle.setContentDescription(expanded?"Ocultar objetivo y pasos":"Mostrar objetivo y pasos");
+  objectiveToggle.setTooltipText(expanded?"Ocultar objetivo y pasos":"Mostrar objetivo y pasos");
+  String signature=(expanded?"1":"0")+(task==null?"":task.toString())+fresh();
   if(!signature.equals(structure)){structure=signature;
-   String taskKey=task==null?"":task.optString("date")+":"+task.optString("id");
    int oldY=stepScroll!=null&&stepsFor.equals(taskKey)?stepScroll.getScrollY():0;
    stepsFor=taskKey;stepScroll=null;details.removeAllViews();details.setVisibility(expanded&&task!=null?View.VISIBLE:View.GONE);if(expanded&&task!=null){TextView h=PulsoSkin.label(this,(sky==2?"☾":sky==1?"◒":"☀")+"  OBJETIVO",11,color(0xff785509));h.setLetterSpacing(.08f);details.addView(h);TextView objective=PulsoSkin.label(this,task.optString("objective").isEmpty()?"Sin objetivo":task.optString("objective"),13,color(0xff183957));objective.setMaxLines(4);objective.setEllipsize(android.text.TextUtils.TruncateAt.END);details.addView(objective,spaced());
    ScrollView scroll=new ScrollView(this);LinearLayout steps=new LinearLayout(this);steps.setOrientation(LinearLayout.VERTICAL);scroll.addView(steps);JSONArray arr=task.optJSONArray("steps");int total=arr==null?0:arr.length(),completed=0;
