@@ -20,7 +20,7 @@
   const initial = location.origin + location.pathname + location.search;
   const isPost = /^\/(?:watch|reels?|shorts|p|tv|videos?|share|t|embed|live)\b/.test(location.pathname) ||
     /\/(?:videos?|reel)\//.test(location.pathname) || (location.hostname.endsWith('vimeo.com') && /^\/\d+/.test(location.pathname));
-  let video, done = false, timer, deadline = Date.now() + 14000;
+  let video, masked = false, done = false, timer, deadline = Date.now() + 14000;
   const report = (event, time = 0) => {
     if (android) window.orbitaFocusResult = {event,time};
     else chrome.runtime.sendMessage({focus:event,token,time}).catch(()=>{});
@@ -44,6 +44,10 @@
       return;
     }
     if (Date.now() > deadline) return finish('blocked');
+    if(!android && !masked && document.body && getComputedStyle(document.body).visibility==='hidden'){
+      masked=true;
+      report('masked');
+    }
     const candidates = [...document.querySelectorAll('video')].filter(v=>{
       const r = v.getBoundingClientRect();
       return r.width > 120 && r.height > 80 && r.bottom > 0 && r.top < innerHeight && r.right>0 && r.left<innerWidth && v.readyState>0;
@@ -85,6 +89,7 @@
     if(event.key==='Escape')finish('closed');
   },true);
   for (const type of ['wheel','touchmove']) addEventListener(type,e=>{e.preventDefault();e.stopImmediatePropagation()},{capture:true,passive:false});
+  document.addEventListener('DOMContentLoaded',inspect,{once:true});
   timer=setInterval(inspect,350);
   inspect();
 })();

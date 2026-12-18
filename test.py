@@ -109,7 +109,9 @@ with sync_playwright() as w:
  with c.expect_page(timeout=5500) as popup:
   p.click('.playLink[data-id="3"]')
  isolated=popup.value
- isolated.wait_for_selector('video[data-orbita-focus]',timeout=6000)
+ isolated.wait_for_timeout(2600)
+ print("INSPECT",isolated.url,isolated.evaluate("({doc:document.body?.innerHTML.slice(0,140), css:document.querySelector('style')?.textContent.slice(0,140), state:document.querySelector('video')?.readyState,visibility:document.visibilityState})"),sw.evaluate('chrome.storage.session.get(null)'))
+ isolated.wait_for_selector('video[data-orbita-focus]',timeout=8000)
  assert not isolated.is_visible('#social')
  print('isolation OK')
  isolated.click('[data-orbita-exit]:has-text("Volver")')

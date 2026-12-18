@@ -44,6 +44,10 @@ async function viewerMessage(msg,sender){
     const id=sender.tab.id,key=focusKey(id);
     const record=(await chrome.storage.session.get(key))[key];
     if(!record || record.token!==msg.token || record.url!==sender.url)return;
+    if(msg.focus==='masked'){
+      await chrome.tabs.update(id,{active:true});
+      return;
+    }
     if(!['ready','playing'].includes(msg.focus))return closeViewer(id,msg.focus,msg.time);
     if(!record.ready){
       await chrome.storage.session.set({[key]:{...record,ready:true}});
