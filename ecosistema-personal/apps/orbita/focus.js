@@ -38,7 +38,7 @@
     if (!isPost || !style.isConnected || initial !== location.origin + location.pathname + location.search) return finish('blocked');
     if (video) {
       if (!video.isConnected || video.error) return finish('blocked');
-      if (video.ended) return finish('ended');
+      if (video.ended) { video.pause(); report('ready',video.currentTime); return; }
       if (!video.paused && video.readyState>=2) report('playing',video.currentTime);
       else if(video.paused)report('ready',video.currentTime);
       return;
@@ -55,7 +55,11 @@
     video.controls = true;
     video.loop = false;
     video.dataset.orbitaFocus = '';
-    video.addEventListener('ended',()=>finish('ended'),true);
+    video.addEventListener('ended',event=>{
+      event.stopImmediatePropagation();
+      video.pause();
+      report('ready',video.currentTime);
+    },true);
     video.addEventListener('emptied',()=>finish('blocked'),true);
     for (const other of document.querySelectorAll('video'))if(other!==video)other.pause();
     document.addEventListener('play',e=>{if(e.target!==video && e.target instanceof HTMLMediaElement)e.target.pause()},true);

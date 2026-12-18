@@ -838,6 +838,7 @@
   }
   function sample(pos,playing){
     if(!player || !Number.isFinite(pos))return;
+    if(playing)player.done=false;
     player.pos=Math.max(0,pos);player.playing=playing;player.signal=Date.now();
     if(playing){if(!player.played)measure(player.v.type,'started');clearTimeout(player.timeout);player.played=true}
     if($('#position'))$('#position').textContent=clock(pos);
@@ -880,10 +881,25 @@
   }
   function completed(){
     if(!player || player.done)return;
-    player.done=true;saveProgress(true);player.played=false;detach();
-    if(prefs.loop){showVideo();return}
-    if(prefs.auto || session.index===session.list.length-1){step(1);return}
-    $('#stage').innerHTML='<div class="protect">Video terminado'+btn('Siguiente →','next',true)+'</div>';
+    player.done=true;saveProgress(true);player.playing=false;
+    if(prefs.loop){replay();return}
+    if(prefs.auto && session.index<session.list.length-1){step(1);return}
+  }
+  function replay(){
+    if(!player)return;
+    player.done=false;
+    if(player.video){
+      player.video.currentTime=0;
+      player.video.play().catch(()=>{});
+    }else if(player.frame){
+      seek(0);
+      if(player.v.type==='YouTube')yt('playVideo');
+      else if(player.v.type==='Vimeo')post({method:'play'});
+      else post({type:'play'});
+    }else if(player.token){
+      // The isolated viewer retains its own replay control.
+      $('#message').textContent='Usa reproducir en el visor aislado.';
+    }else showVideo();
   }
   function showVideo(){
     const item=session.list[session.index];
@@ -891,13 +907,14 @@
     const p=player;
     measure(p.v.type,'total');
     $('#cinema').innerHTML='<div class="viewer"><header><button data-vid="end" aria-label="Cerrar visor">×</button><strong>'+esc(prefs.purpose||p.v.type)+'</strong><span>'+(session.index+1)+' / '+session.list.length+'</span><time id="remaining"></time></header>'+
-      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('•••','tools')+'</div>'+
+      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('•••','tools')+'</div>'+
       '<div class="tools" '+(prefs.sort==='Entrenamiento'?'':'hidden')+'>'+btn('−5 s','back')+btn('A · Inicio','a')+btn('B · Fin','b')+btn('Quitar bucle','clear')+btn('Pantalla completa','full')+btn('Flotante','pip')+btn('Otro método','fallback')+(prefs.mode!=='Blindado'?btn('Abrir original','original'):'')+'<small id="message"></small></div></div>';
     const star=$('[data-vid="fav"]');star.textContent=item.favorite?'★':'☆';
     $('#cinema').onclick=async e=>{
       const b=e.target.closest('[data-vid]');if(!b)return;
       const action=b.dataset.vid;
       if(action==='end')return end();
+      if(action==='replay')return replay();
       if(action==='prev'||action==='next')return step(action==='prev'?-1:1);
       if(action==='tools'){$('.tools').hidden=!$('.tools').hidden;return}
       if(action==='retry'){item.watch.method='';detach();showVideo();return}
