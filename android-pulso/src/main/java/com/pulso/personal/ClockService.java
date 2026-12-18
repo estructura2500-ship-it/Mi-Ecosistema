@@ -59,7 +59,7 @@ public class ClockService extends Service{
  Handler handler=new Handler(Looper.getMainLooper());
  TextView timerValue,watchValue,timerTitle,watchTitle,timerMode,watchMode,status;
  LinearLayout timerRow,watchRow,details;
- Button pauseTimer,pauseWatch,objectiveToggle;
+ Button pauseTimer,pauseWatch,objectiveToggle,startWatch;
  String structure="";boolean expanded=false;
  @Override public IBinder onBind(Intent i){return null;}
  int dp(int n){return PulsoSkin.dp(this,n);}
@@ -103,18 +103,20 @@ public class ClockService extends Service{
   });
   topAction(head,control("↗","Abrir PULSO",PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE,()->open("open-task","timer")));
   topAction(head,control("×","Cerrar los relojes flotantes",PulsoSkin.RED,PulsoSkin.RED_SURFACE,PulsoSkin.RED_STROKE,()->stopSelf()));
-  topAction(head,control("⚙","Tamaño y alarma",PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE,()->settings()));
+  topAction(head,control("⚙","Tamaño del reloj",PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE,()->settings()));
   panel.addView(head);
   prefs=getSharedPreferences("floating",MODE_PRIVATE);
   silence=option("■  Detener alarma",()->quiet());
   silence.setVisibility(View.GONE);panel.addView(silence,spaced());
   options=new ScrollView(this);options.setVisibility(View.GONE);
-  panel.addView(options,new LinearLayout.LayoutParams(-1,dp(248)));
+  panel.addView(options,new LinearLayout.LayoutParams(-1,-2));
   timerRow=clockRow(false);watchRow=clockRow(true);
   timerValue.setOnClickListener(v->toggleSteps());
   timerTitle.setOnClickListener(v->toggleSteps());
   timerValue.setTooltipText("Objetivo y pasos");
   panel.addView(timerRow,spaced());panel.addView(watchRow,spaced());
+  startWatch=option("＋ Iniciar cronómetro",()->command("start-stopwatch","stopwatch",0));
+  panel.addView(startWatch,spaced());
   status=label("",11);status.setPadding(dp(7),dp(7),dp(7),0);panel.addView(status);
   details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);
   details.setPadding(dp(8),dp(8),dp(8),dp(5));
@@ -204,27 +206,6 @@ public class ClockService extends Service{
    final int n=i;
    action(sizes,option(new String[]{"Mini","Medio","Grande"}[i],()->{resize(n);options.setVisibility(View.GONE);}));
   }
-  boolean brief=prefs.getBoolean("brief",false);
-  list.addView(option(brief?"Duración · 30 segundos":"Duración · Hasta detener",()->{
-   prefs.edit().putBoolean("brief",!brief).apply();options.setVisibility(View.GONE);settings();
-  }),spaced());
-  AudioManager audio=getSystemService(AudioManager.class);
-  list.addView(option("Volumen de alarma · "+audio.getStreamVolume(AudioManager.STREAM_ALARM)+"/"+audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),()->startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))),spaced());
-  list.addView(label("TONO DE ALARMA",11),spaced());
-  tone(list,"Predeterminado","");
-  RingtoneManager manager=new RingtoneManager(this);manager.setType(RingtoneManager.TYPE_ALARM|RingtoneManager.TYPE_RINGTONE);
-  try(android.database.Cursor cursor=manager.getCursor()){
-   while(cursor.moveToNext()){
-    Uri uri=manager.getRingtoneUri(cursor.getPosition());
-    if(uri!=null)tone(list,cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX),uri.toString());
-   }
-  }catch(Exception ignored){list.addView(label("Usa el tono predeterminado de Android",12));}
- }
- void tone(LinearLayout list,String title,String uri){
-  list.addView(option((prefs.getString("tone","").equals(uri)?"✓  ":"")+title,()->{
-   prefs.edit().putString("tone",uri).apply();options.setVisibility(View.GONE);
-   quiet();play(uri,0);handler.postDelayed(timeout,2200);
-  }),spaced());
  }
  void play(String uri,int attempt){
   if(player!=null){player.release();player=null;}
@@ -343,6 +324,7 @@ public class ClockService extends Service{
   if(panel==null)return;
   refreshSky();
   JSONObject t=clock("timer"),w=clock("stopwatch");timerRow.setVisibility(t==null?View.GONE:View.VISIBLE);watchRow.setVisibility(w==null?View.GONE:View.VISIBLE);
+  startWatch.setVisibility(w==null?View.VISIBLE:View.GONE);
   monitor(t);
   if(micro.getVisibility()==View.VISIBLE){
    String time=t==null?"":fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t)));
@@ -354,7 +336,7 @@ public class ClockService extends Service{
   if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
   if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
   MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
-  status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":t==null&&w==null?"Inicia un reloj desde PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
+  status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
   JSONObject task=activeTask(t);
   String taskKey=task==null?"":task.optString("date")+":"+task.optString("id");
   if(!taskKey.equals(stepsFor))expanded=false;

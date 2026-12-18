@@ -2,6 +2,7 @@ package com.pulso.personal;
 import android.app.*;
 import android.content.*;
 import android.net.Uri;
+import android.media.RingtoneManager;
 import android.os.*;
 import android.provider.Settings;
 import android.webkit.*;
@@ -50,6 +51,7 @@ public class MainActivity extends Activity {
     if(!ready||!trusted(v.getUrl())||value==null){result.cancel();return true;}
     if("permissions".equals(value))handler.post(()->alarmPermissions());
     else if("show-overlay".equals(value))overlayRequestUntil=SystemClock.elapsedRealtime()+5000;
+    else if("choose-tone".equals(value)||"alarm-length".equals(value)||"alarm-volume".equals(value))handler.post(()->soundSettings(value));
     else if("overlay".equals(value))handler.post(MainActivity.this::overlay);
     else if("update-app".equals(value))handler.post(()->updates.check(true));
     else if("update-help".equals(value))handler.post(()->updates.installationHelp());
@@ -78,7 +80,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
   updates=new UpdateManager(this);
-  web.loadUrl(URL+"?view=plan&controls=3");handler.post(poll);
+  web.loadUrl(URL+"?view=plan&controls=4");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
@@ -100,7 +102,7 @@ public class MainActivity extends Activity {
  void alarmStatus(){
   if(!ready||!trusted(web.getUrl()))return;
   boolean exact=PlanAlarm.exact(this),alerts=PlanAlarm.notifications(this);
-  web.evaluateJavascript("window.PulsoAlarmsAndroid?.("+exact+","+alerts+","+JSONObject.quote(PlanSound.current)+","+JSONObject.quote(planToken)+","+ClockService.running+")",null);
+  web.evaluateJavascript("window.PulsoAlarmsAndroid?.("+exact+","+alerts+","+JSONObject.quote(PlanSound.current)+","+JSONObject.quote(planToken)+","+ClockService.running+",true)",null);
  }
  void alarmPermissions(){
   if(!resumed||!ready||!trusted(web.getUrl()))return;
@@ -148,7 +150,44 @@ public class MainActivity extends Activity {
  void startOverlay(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},30);}startForegroundService(new Intent(this,ClockService.class));}
  @Override protected void onResume(){super.onResume();resumed=true;paintAppearance();if(updates!=null)updates.resume();if(web!=null){web.onResume();alarmStatus();if(ready)web.evaluateJavascript("window.EcosistemaCloud?.sync()",null);}if(requestedOverlay){requestedOverlay=false;if(Settings.canDrawOverlays(this)&&(updates==null||!updates.isRequired())&&state!=null&&!state.optBoolean("locked",false))startOverlay();}}
  @Override protected void onPause(){resumed=false;super.onPause();}
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==81&&updates!=null)updates.installerReturned(result);}
+ private static final int PICK_ALARM_TONE=85;
+ private void soundSettings(String action){
+  if(isFinishing()||isDestroyed())return;
+  SharedPreferences prefs=getSharedPreferences("floating",MODE_PRIVATE);
+  try{
+   if("alarm-length".equals(action)){
+    new AlertDialog.Builder(this).setTitle("Duración de la alarma")
+     .setSingleChoiceItems(new String[]{"Hasta detenerla","30 segundos"},prefs.getBoolean("brief",false)?1:0,
+      (dialog,index)->{prefs.edit().putBoolean("brief",index==1).apply();dialog.dismiss();})
+     .setNegativeButton("Cancelar",null).show();
+   }else if("alarm-volume".equals(action)){
+    startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
+   }else{
+    String tone=prefs.getString("tone","");
+    Uri defaultTone=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+    Intent picker=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+     .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM|RingtoneManager.TYPE_RINGTONE)
+     .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,"Tono del temporizador y las alarmas")
+     .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
+     .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
+     .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,defaultTone)
+     .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,tone.isEmpty()?defaultTone:Uri.parse(tone));
+    startActivityForResult(picker,PICK_ALARM_TONE);
+   }
+  }catch(ActivityNotFoundException|SecurityException ex){
+   Toast.makeText(this,"No se pudo abrir la configuración de sonido de Android.",Toast.LENGTH_LONG).show();
+  }
+ }
+ @Override protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request==81&&updates!=null)updates.installerReturned(result);
+  if(request==PICK_ALARM_TONE&&result==RESULT_OK&&data!=null){
+   Uri tone=data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+   if(tone==null)return;
+   getSharedPreferences("floating",MODE_PRIVATE).edit().putString("tone",RingtoneManager.isDefault(tone)?"":tone.toString()).apply();
+   Toast.makeText(this,"Tono guardado",Toast.LENGTH_SHORT).show();
+  }
+ }
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);consumeIntent(i);}
  void consumeIntent(Intent i){if((updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false))||!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if(("finish-session".equals(action)||"restart-session".equals(action)||"discard-session".equals(action))&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
