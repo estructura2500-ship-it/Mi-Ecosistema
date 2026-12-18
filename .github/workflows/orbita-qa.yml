@@ -13,10 +13,4 @@ jobs:
           persist-credentials: false
       - run: pip install playwright
       - run: python -m playwright install chromium
-      - run: python -m http.server 8091 --directory web > /tmp/servidor.log 2>&1 & python -u test.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: capturas
-          path: '*.png'
-
+      - run: python -u verify_live.py
