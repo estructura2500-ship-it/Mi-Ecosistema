@@ -143,7 +143,15 @@
   }
   async function read(){
     if(isExtension){const res=await api.storage.local.get(KEY);return normalize(res[KEY]);}
-    try{return normalize(JSON.parse(localStorage.getItem(KEY)))}catch{return initialState()}
+    const raw=localStorage.getItem(KEY);
+    if(raw)return normalize(JSON.parse(raw));
+    const legacy=localStorage.getItem('orbita-mobile-v1');
+    if(legacy){
+      const migrated=fromMobile(legacy);
+      localStorage.setItem(KEY,JSON.stringify(migrated));
+      return migrated;
+    }
+    return initialState()
   }
   async function write(next,sync=true){
     if(next.items.length>10000)throw Error('Límite de 10.000 enlaces.');
@@ -288,7 +296,7 @@
   function settingsModal(){modalHTML(`<div class="modal-head"><div><h2>Configuración y respaldos</h2><p class="lead">Guardado local y sincronización opcional con tu cuenta de Mi Ecosistema.</p></div><button type="button" class="icon-btn" data-action="modal-close">×</button></div><div class="notice">⚠️ Guarda periódicamente un respaldo JSON. Desinstalar la extensión o borrar sus datos puede eliminar tu biblioteca. Las pestañas cerradas no se pueden recuperar desde el historial si el enlace no quedó guardado.</div><div class="settings-list"><label class="setting"><span><b>Fondo más tenue</b><p>Reduce la intensidad de la imagen para mejorar la lectura.</p></span><input type="checkbox" id="soft-wallpaper" ${state.settings.softWallpaper?'checked':''}></label><label class="setting"><span><b>Tarjetas compactas</b><p>Muestra más enlaces por pantalla.</p></span><input type="checkbox" id="compact" ${state.settings.compact?'checked':''}></label><div class="setting"><span><b>Exportar biblioteca</b><p>Descarga todas tus categorías, enlaces y notas.</p></span><button class="btn sm" data-action="export">↓ JSON</button></div><div class="setting"><span><b>Importar respaldo</b><p>Restaurará un respaldo de Órbita y reemplazará la biblioteca actual.</p></span><button class="btn sm" data-action="import">↑ JSON</button><input class="hidden" type="file" accept=".json,application/json" id="file-import"></div><div class="setting"><span><b>Crear una colección</b><p>Por ejemplo: música, artículos o viajes.</p></span><button class="btn sm" data-action="new-category">＋ Crear</button></div></div><div class="modal-foot"><button class="btn primary" data-action="modal-close">Listo</button></div>`);
     $('#soft-wallpaper').addEventListener('change',e=>mutate(d=>{d.settings.softWallpaper=e.target.checked}));$('#compact').addEventListener('change',e=>mutate(d=>{d.settings.compact=e.target.checked}));$('#file-import').addEventListener('change',importJSON);
   }
-  async function importJSON(e){const file=e.target.files?.[0];if(!file)return;if(file.size>12_000_000){toast('Archivo demasiado grande.',true);return}try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.items)||!Array.isArray(parsed.categories))throw Error('Formato de respaldo incorrecto');const clean=normalize(parsed);if(!confirm(`¿Reemplazar tus ${state.items.length} enlaces por los ${clean.items.length} de este respaldo? Exporta tu biblioteca actual antes de continuar.`))return;await write(clean);closeModal();toast(`${clean.items.length} enlaces restaurados.`)}catch(err){toast('No se pudo importar: '+err.message,true)}}
+  async function importJSON(e){const file=e.target.files?.[0];if(!file)return;if(file.size>12_000_000){toast('Archivo demasiado grande.',true);return}try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.items)||!Array.isArray(parsed.categories))throw Error('Formato de respaldo incorrecto');const clean=fromMobile(JSON.stringify(parsed));if(!confirm(`¿Reemplazar tus ${state.items.length} enlaces por los ${clean.items.length} de este respaldo? Exporta tu biblioteca actual antes de continuar.`))return;await write(clean);closeModal();toast(`${clean.items.length} enlaces restaurados.`)}catch(err){toast('No se pudo importar: '+err.message,true)}}
   function exportJSON(){
     if(androidApp){location.href='orbita://export';return}
     const content=JSON.stringify(state,null,2),blob=new Blob([content],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ORBITA_respaldo_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Respaldo descargado.')}
@@ -575,6 +583,15 @@
     const feeds=mergeList(base?.feeds||[],here.feeds,there.feeds);
     return normalize({...there,items,categories,feeds,settings:base&&!same(here.settings,base.settings)?here.settings:there.settings});
   }
+  function fromMobile(raw){
+    const data=JSON.parse(raw);
+    if(!Array.isArray(data?.items)||!Array.isArray(data?.categories)||data.items.length>10000)throw Error('Revisa tu respaldo móvil en la versión anterior.');
+    for(const c of data.categories)if(c.id==='general')c.id='custom-general';
+    for(const x of data.items)if(x.category==='general')x.category='custom-general';
+    const clean=normalize(data);
+    if(clean.items.length!==data.items.length)throw Error('El respaldo móvil contiene enlaces incompatibles.');
+    return clean;
+  }
   let syncTimer, syncing=false;
   function cloudLabel(value){const el=$('#cloudLabel');if(el)el.textContent=value}
   function scheduleSync(){clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1300)}
@@ -604,15 +621,20 @@
         const user=auth.user.id;
         const base=await local.get(baseKey);
         if(base && base.user!==user)throw Error('Esta copia local pertenece a otra cuenta.');
-        const [remote]=await request('/rest/v1/app_snapshots?app_id=eq.orbita&select=revision,payload&limit=1',null,auth.access_token);
+        const [remote]=await request('/rest/v1/app_snapshots?app_id=eq.orbita-v2&select=revision,payload&limit=1',null,auth.access_token);
         const raw=remote?.payload?.keys?.[KEY];
         if(remote && !raw)throw Error('Formato remoto desconocido.');
-        const there=raw?normalize(JSON.parse(raw)):null;
+        const there=raw?fromMobile(raw):null;
         const here=await read();
-        const merged=combine(base?.data,here,there);
+        let merged=combine(base?.data,here,there);
+        if(!base){
+          const [prior]=await request('/rest/v1/app_snapshots?app_id=eq.orbita&select=payload&limit=1',null,auth.access_token);
+          const previous=prior?.payload?.keys?.['orbita-mobile-v1']||prior?.payload?.keys?.[KEY];
+          if(previous && !remote)merged=combine(null,merged,fromMobile(previous));
+        }
         if(!same(merged,there)){
           const payload={schema:2,keys:{[KEY]:JSON.stringify(merged)}};
-          await request('/rest/v1/rpc/save_app_snapshot',{p_app_id:'orbita',p_payload:payload,p_expected_revision:remote?.revision||0},auth.access_token);
+          await request('/rest/v1/rpc/save_app_snapshot',{p_app_id:'orbita-v2',p_payload:payload,p_expected_revision:remote?.revision||0},auth.access_token);
         }
         await locked('data',async()=>{
           const latest=await read();
@@ -1042,7 +1064,7 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal)closeModal();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();(view==='sidebar'&&webMode==='web'?$('#side-address'):$('#search'))?.focus()}});
     if(isExtension&&api.storage?.onChanged)api.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[KEY]){state=normalize(changes[KEY].newValue);render()}});
     function receiveLink(){
-    const searchParams=new URLSearchParams(location.hash.length>1?location.hash.slice(1):location.search);
+    const searchParams=new URLSearchParams(location.hash.length>1?location.hash.slice(1).replace(/^share[?]/,''):location.search);
     const captured=searchParams.get('capture')||searchParams.get('url')||searchParams.get('text')?.match(/https?:\/\/[^\s<>]+/)?.[0];
     if(captured&&urlValid(captured)&&(isExtension||/^https?:/.test(captured))){if(session)end(false);
       const title=searchParams.get('title')||hostname(captured);
@@ -1051,6 +1073,13 @@
     }
     }
     receiveLink();
+    if(!androidApp&&!isExtension)window.addEventListener('beforeinstallprompt',e=>{
+      e.preventDefault();
+      if($('#installOrbita'))return;
+      const b=document.createElement('button');b.id='installOrbita';b.className='btn sm';b.textContent='Instalar';
+      b.onclick=async()=>{await e.prompt();b.remove()};
+      $('.top-right').prepend(b);
+    });
     document.addEventListener('error',e=>{
       if(e.target.tagName!=='IMG')return;
       const wrap=e.target.parentElement;
