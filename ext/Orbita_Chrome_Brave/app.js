@@ -289,7 +289,9 @@
     $('#soft-wallpaper').addEventListener('change',e=>mutate(d=>{d.settings.softWallpaper=e.target.checked}));$('#compact').addEventListener('change',e=>mutate(d=>{d.settings.compact=e.target.checked}));$('#file-import').addEventListener('change',importJSON);
   }
   async function importJSON(e){const file=e.target.files?.[0];if(!file)return;if(file.size>12_000_000){toast('Archivo demasiado grande.',true);return}try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.items)||!Array.isArray(parsed.categories))throw Error('Formato de respaldo incorrecto');const clean=normalize(parsed);if(!confirm(`¿Reemplazar tus ${state.items.length} enlaces por los ${clean.items.length} de este respaldo? Exporta tu biblioteca actual antes de continuar.`))return;await write(clean);closeModal();toast(`${clean.items.length} enlaces restaurados.`)}catch(err){toast('No se pudo importar: '+err.message,true)}}
-  function exportJSON(){const content=JSON.stringify(state,null,2),blob=new Blob([content],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ORBITA_respaldo_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Respaldo descargado.')}
+  function exportJSON(){
+    if(androidApp){location.href='orbita://export';return}
+    const content=JSON.stringify(state,null,2),blob=new Blob([content],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ORBITA_respaldo_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Respaldo descargado.')}
   async function openUrl(url){
     if(prefs.mode==='Blindado' && !url.startsWith(portal+'pulso/'))return toast('Navegación bloqueada en modo Blindado.',true);
     if(androidApp && /^https:/.test(url)){location.href=url;return}
@@ -458,6 +460,7 @@
   }
   function setSideMode(mode,remember=true){
     if(view!=='sidebar'||!$('#orbita-web-tabs'))return;
+    if(mode==='web' && prefs.mode==='Blindado'){toast('Navegador desactivado en Blindado.');mode='library'}
     webMode=mode==='web'?'web':'library';const web=webMode==='web';
     $('#orbita-library').hidden=web;$('#orbita-side-tools').hidden=!web;
     $('#web-tab').setAttribute('aria-selected',String(web));$('#library-tab').setAttribute('aria-selected',String(!web));
@@ -480,6 +483,9 @@
     frame.src=target;
   }
   function showSideViewer(url,title){
+    if(prefs.mode==='Blindado')return toast('Navegación bloqueada en modo Blindado.');
+    if(identify(url)){const saved=state.items.find(x=>canonical(x.url)===canonical(url));if(saved)return begin([saved])}
+    
     if(view!=='sidebar'||!$('#side-frame'))return;const clean=webUrl(url);
     if(!clean){toast('El navegador admite direcciones HTTP y HTTPS.',true);return;}
     if(currentWeb()?.url!==clean){webEntries=webEntries.slice(0,webIndex+1);webEntries.push({url:clean,title:String(title||hostname(clean)).slice(0,300)});if(webEntries.length>40)webEntries.shift();webIndex=webEntries.length-1;}
@@ -491,7 +497,7 @@
     try{const saved=isExtension?(await api.storage.local.get(WEB_KEY))[WEB_KEY]:JSON.parse(localStorage.getItem(WEB_KEY)||'null');
       if(saved&&Array.isArray(saved.entries)){webEntries=saved.entries.filter(x=>x&&webUrl(x.url)).slice(-40).map(x=>({url:webUrl(x.url),title:String(x.title||hostname(x.url)).slice(0,300)}));webIndex=Math.min(webEntries.length-1,Math.max(-1,Number.isInteger(saved.index)?saved.index:webEntries.length-1));webMode=saved.mode==='web'?'web':'library';}
     }catch(e){console.warn(e)}
-    webReady=true;loadWebEntry();setSideMode(webMode,false);
+    webReady=true;if(prefs.mode==='Blindado')webEntries=[];loadWebEntry();setSideMode(webMode,false);
   }
   function installSideViewer(){
     if(view!=='sidebar')return;
@@ -689,7 +695,7 @@
     const include=tagList(opt.include).map(lower),exclude=tagList(opt.exclude).map(lower);
     const list=state.items.filter(x=>{
       const v=identify(x.url),tags=tagList(x.tags).map(lower);
-      if(!v || (opt.category && x.category!==opt.category) || (opt.platform && v.type!==opt.platform))return false;
+      if(!v || (opt.mode==='Blindado' && v.type!=='Directo') || (opt.category && x.category!==opt.category) || (opt.platform && v.type!==opt.platform))return false;
       if(opt.shape && (opt.shape==='Vertical')!==!!v.vertical)return false;
       if(include.length && !include.some(t=>tags.includes(t)))return false;
       if(exclude.some(t=>tags.includes(t)))return false;
@@ -727,7 +733,7 @@
       check('auto','Avance automático')+check('swipe','Deslizar para cambiar')+check('loop','Repetir video')+
       field('purpose','Objetivo','maxlength="80" placeholder="Practicar frenado"')+
       '<small class="wide">0 permite una sesión sin ese límite. Los controles disponibles dependen de la fuente. Desliza en los márgenes del visor o usa las flechas.</small>'+
-      '<div class="wide feedBtns">'+btn('Guardar feed','save')+(selected?btn('Eliminar','remove'):'')+btn('Aplicar','apply')+'<button class="btn primary" id="start">Empezar</button></div></form>');
+      '<small id="metrics" class="wide"></small><div class="wide feedBtns">'+btn('Guardar feed','save')+(selected?btn('Eliminar','remove'):'')+btn('Aplicar','apply')+'<button class="btn primary" id="start">Empezar</button></div></form>');
     const form=$('#feedform');
     function options(){
       const opts={};
@@ -744,6 +750,8 @@
       $('#start').textContent='▶ Empezar · '+buildList(opt).length;
     }
     form.oninput=update;update();
+    const stats=JSON.parse(localStorage.getItem('orbita.metrics')||'{}');
+    $('#metrics').textContent=Object.entries(stats).map(([site,s])=>site+' · '+s.started+' reproducciones iniciadas de '+s.total+' intentos').join('  /  ');
     document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
       const f=state.feeds.find(f=>f.id===b.dataset.preset);
       feedPanel({...preferences,...f?.options,mode:prefs.mode},f?.id);
@@ -762,7 +770,7 @@
         await mutate(d=>{d.feeds=[...d.feeds.filter(f=>f.id!==id),{id,name,options:opt}]});
         feedPanel(opt,id);toast('Feed guardado.');return;
       }
-      prefs=opt;localStorage.setItem('orbita.player',JSON.stringify(prefs));render();
+      prefs=opt;if(view==='sidebar'&&prefs.mode==='Blindado')closeSideViewer();localStorage.setItem('orbita.player',JSON.stringify(prefs));render();
       if(action==='apply'){closeModal();return}
       const list=buildList(opt);
       if(!list.length){toast('No hay videos con esos filtros.',true);return}
@@ -798,10 +806,18 @@
     },500);
     showVideo();
   }
+  function measure(type,field){
+    try{
+      const stats=JSON.parse(localStorage.getItem('orbita.metrics')||'{}');
+      stats[type]??={started:0,total:0};
+      stats[type][field]++;
+      localStorage.setItem('orbita.metrics',JSON.stringify(stats));
+    }catch{}
+  }
   function sample(pos,playing){
     if(!player || !Number.isFinite(pos))return;
     player.pos=Math.max(0,pos);player.playing=playing;player.signal=Date.now();
-    if(playing){clearTimeout(player.timeout);player.played=true}
+    if(playing){if(!player.played)measure(player.v.type,'started');clearTimeout(player.timeout);player.played=true}
     if($('#position'))$('#position').textContent=clock(pos);
     if(playing && player.b>player.a && pos>=player.b)seek(player.a);
   }
@@ -851,6 +867,7 @@
     const item=session.list[session.index];
     player={item,v:identify(item.url),pos:item.watch.pos,signal:0,saved:Date.now(),a:0,b:0,method:'Interno'};
     const p=player;
+    measure(p.v.type,'total');
     $('#cinema').innerHTML='<div class="viewer"><header><button data-vid="end" aria-label="Cerrar visor">×</button><strong>'+esc(prefs.purpose||p.v.type)+'</strong><span>'+(session.index+1)+' / '+session.list.length+'</span><time id="remaining"></time></header>'+
       '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('•••','tools')+'</div>'+
       '<div class="tools" '+(prefs.sort==='Entrenamiento'?'':'hidden')+'>'+btn('−5 s','back')+btn('A · Inicio','a')+btn('B · Fin','b')+btn('Quitar bucle','clear')+btn('Pantalla completa','full')+btn('Flotante','pip')+btn('Otro método','fallback')+(prefs.mode!=='Blindado'?btn('Abrir original','original'):'')+'<small id="message"></small></div></div>';
@@ -861,7 +878,7 @@
       if(action==='end')return end();
       if(action==='prev'||action==='next')return step(action==='prev'?-1:1);
       if(action==='tools'){$('.tools').hidden=!$('.tools').hidden;return}
-      if(action==='retry'){detach();showVideo();return}
+      if(action==='retry'){item.watch.method='';detach();showVideo();return}
       if(action==='fallback')return fallback();
       if(action==='original')return original(item.url);
       if(action==='fav'){
@@ -975,13 +992,21 @@
     if(prefs.mode==='Blindado'||p.direct)return protect('No hay otro visor compatible en este modo.');
     if(!isExtension&&!androidApp)return protect('Usa la extensión de PC o la app de Android para aislar la página original.');
     p.method='Solo video';p.token=uid();
-    const url=p.v.source||p.item.url;
+    let url=p.v.source||p.item.url;
+    if(isExtension && p.v.type==='TikTok' && !p.v.key){
+      try{
+        const result=await fetch(url,{method:'HEAD',credentials:'omit',signal:AbortSignal.timeout(5000)});
+        if(identify(result.url)?.type==='TikTok' && identify(result.url).key)url=result.url;
+      }catch{}
+      if(p!==player || !p.token)return;
+    }
     const seconds=Number.isFinite(session.until)?Math.max(1,Math.ceil((session.until-Date.now())/1000)):0;
     $('#stage').innerHTML='<div class="protect">Buscando el reproductor…'+btn('Cancelar','end')+'</div>';
     if(androidApp)location.href='orbita://focus?'+new URLSearchParams({url,seconds});
     else {
       try{
         const result=await api.runtime.sendMessage({openFocus:url,token:p.token,seconds});
+        if(result?.ok && player!==p)api.runtime.sendMessage({stopFocus:result.token});
         if(!result?.ok && player===p)protect('No se pudo abrir el visor aislado.');
       }catch{if(player===p)protect('No se pudo abrir el visor aislado.')}
     }
@@ -989,6 +1014,7 @@
   window.orbitaReceive=(event,time)=>{
     if(!player?.token)return;
     if(event==='playing')sample(time,true);
+    if(event==='ready')player.playing=false;
     if(event==='ready' && $('#stage'))$('#stage').innerHTML='<div class="protect">Visor aislado activo</div>';
     if(event==='ended')completed();
     if(event==='blocked'||event==='closed')protect(event==='closed'?'Visor cerrado.':'No se pudo aislar el video con seguridad.');
@@ -1005,7 +1031,6 @@
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();step(e.key==='ArrowDown'?1:-1)}
   });
   window.addEventListener('pagehide',()=>{if(session)end(false)});
-
 
   async function init(){
     $('#root').innerHTML=rootHTML();installSideViewer();
@@ -1026,8 +1051,14 @@
     }
     }
     receiveLink();
+    document.addEventListener('error',e=>{
+      if(e.target.tagName!=='IMG')return;
+      const wrap=e.target.parentElement;
+      if(wrap.classList.contains('site-avatar')||wrap.classList.contains('cat-logo'))wrap.textContent='◎';
+      if(wrap.classList.contains('link-preview'))wrap.hidden=true;
+    },true);
     window.addEventListener('hashchange',receiveLink);
-    window.addEventListener('storage',async e=>{if(e.key===KEY){state=await read();render()}});
+    window.addEventListener('storage',async e=>{if(e.key==='orbita.player'&&e.newValue){prefs=JSON.parse(e.newValue);if(view==='sidebar'&&prefs.mode==='Blindado')closeSideViewer();if(session)end(false);render()}if(e.key===KEY){state=await read();render()}});
     if(!isExtension && location.protocol==='https:' && 'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
     setInterval(()=>{if(!document.hidden)syncNow()},60000);
     window.addEventListener('focus',scheduleSync);window.addEventListener('online',scheduleSync);

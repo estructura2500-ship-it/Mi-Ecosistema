@@ -53,6 +53,39 @@ with sync_playwright() as w:
  p.goto(root+'#capture=https%3A%2F%2Fwww.example.net')
  p.wait_for_selector('#save-title')
  print('share',p.input_value('#save-title'))
+ cloud={'rev':0,'rows':[]}
+ def mock(route):
+  req=route.request
+  if '/auth/' in req.url:
+   return route.fulfill(json=dict(user=dict(id="example",email="test@example.org"),expires_at=3333333333,access_token='test'))
+  if '/rpc/' in req.url:
+   body=req.post_data_json
+   assert body['p_expected_revision']==cloud['rev']
+   cloud['rev']+=1
+   cloud['rows']=[dict(payload=body['p_payload'],revision=cloud['rev'])]
+   return route.fulfill(json=cloud['rev'])
+  return route.fulfill(json=cloud['rows'])
+ p.reload()
+ p.click('[data-action=modal-close]') if p.locator('#modal-root .modal').count() else None
+ p2=b.new_page()
+ setup(p2)
+ p2.goto(root)
+ for q in [p,p2]:
+  q.route("https://*.supabase.co/**",mock)
+  q.click('#cloudLabel')
+  q.fill('#login [name="email"]','test@example.org')
+  q.fill('#login [name="password"]','example')
+  q.click('#login button')
+  q.wait_for_selector('#cloudLabel:text("Al día")')
+  assert q.locator('.link-card').count()==4
+ p2.click('[data-action=star][data-id="1"]')
+ p2.click('#cloudLabel')
+ p2.click('#now')
+ p2.wait_for_selector('#cloudLabel:text("Al día")')
+ p.click('#cloudLabel')
+ p.click('#now')
+ p.wait_for_selector('[data-action=star][data-id="1"].active')
+ print("cloud OK",cloud['rev'])
  b.close()
  ext=os.path.abspath('ext/Orbita_Chrome_Brave')
  c=w.chromium.launch_persistent_context('',channel='chromium',args=['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext])
@@ -69,4 +102,16 @@ with sync_playwright() as w:
  p.set_viewport_size({'width':350,'height':790})
  p.wait_for_selector('.playLink')
  shot(p,'side')
+ import base64
+ data=base64.b64encode(open('web/check.webm','rb').read()).decode()
+ c.route('https://www.instagram.com/**',lambda r:r.fulfill(content_type='text/html',body='<html><body><p id="social">Feed</p><video controls width="400" height="300" src="data:video/webm;base64,'+data+'"></video></body></html>'))
+ p.goto(origin+'/dashboard.html')
+ with c.expect_page(timeout=5500) as popup:
+  p.click('.playLink[data-id="3"]')
+ isolated=popup.value
+ isolated.wait_for_selector('video[data-orbita-focus]',timeout=6000)
+ assert not isolated.is_visible('#social')
+ print('isolation OK')
+ isolated.click('[data-orbita-exit]:has-text("Volver")')
+ p.wait_for_selector('#stage .protect:has-text("Visor cerrado")')
  c.close()

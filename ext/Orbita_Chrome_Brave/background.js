@@ -73,7 +73,7 @@ async function viewerMessage(msg,sender){
     await chrome.declarativeNetRequest.updateSessionRules({addRules:[{id:tab.id+1,priority:1,action:{type:'block'},condition:{tabIds:[tab.id],resourceTypes:['main_frame']}},
       {id:tab.id+100000000,priority:2,action:{type:'allow'},condition:{tabIds:[tab.id],resourceTypes:['main_frame'],urlFilter:'|'+url.href.split('#')[0]+'|'}}]});
     await chrome.tabs.update(tab.id,{url:url.href});
-    return {ok:true};
+    return {ok:true,token:msg.token};
   }catch{await closeViewer(tab.id,'blocked');return {ok:false}}
 }
 chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
@@ -82,4 +82,3 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
   return true;
 });
 chrome.tabs.onRemoved.addListener(id=>chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[id+1,id+100000000]}).catch(()=>{}));
-

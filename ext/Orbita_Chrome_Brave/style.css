@@ -111,7 +111,20 @@ body .actions{margin-top:10px}
 body .libraryBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 20px}
 .libraryBar button,.presets button,.playLink,#cinema button{min-height:39px;cursor:pointer;color:#fbfaff;font:inherit;border-radius:14px;padding:10px 14px;background:#25243b;border:1px solid #ffffff28}
 .libraryBar button.active,.presets button:hover,.playLink:hover,#cinema .primary{background:#ffbd79;color:#2a1621;border-color:transparent}
-.libraryBar button:first-child{font-weight:800}
+.libraryBar button:first-child{font-weight:800;background:#ffbc79;color:#21142c}
+body .libraryBar .align{font-size:12px}
+body .actions [data-action=add]{display:none}
+body .actions{grid-template-columns:1fr repeat(3,auto)}
+body .link-preview[hidden]{display:none}
+body .link-grid .site-avatar{color:#f6b485}
+body .feedform .feedBtns{position:sticky;bottom:0;background:#201c33;padding-block:8px;z-index:1;border-radius:12px}
+@media(max-width:600px){
+ body .libraryBar{display:grid;grid-template-columns:1fr 1fr}
+ body .libraryBar button.align{margin:0}
+ body[data-view='sidebar'] .actions{display:grid;grid-template-columns:1fr 1fr 1fr}
+ body[data-view='sidebar'] .actions-title{display:none}
+ body .feedform .feedBtns .btn{padding:10px;font-size:12px}
+}
 .libraryBar .align{margin-left:auto}
 .playLink{background:#25243b;width:100%;margin:5px 0;font-weight:700;color:#ffd19c}
 body .link-preview[data-action]{cursor:pointer}
@@ -163,4 +176,3 @@ body .link-preview[data-action]{cursor:pointer}
  body .brand b{font-size:17px}
 }
 @media(max-width:360px){.feedform{grid-template-columns:minmax(0,1fr)}}
-
