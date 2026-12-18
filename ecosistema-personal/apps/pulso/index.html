@@ -298,6 +298,8 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 .agenda-drag-handle:hover,.agenda-drag-handle:focus-visible{border-color:var(--stroke2);color:var(--text)}
 .agenda-drag-active,.agenda-drag-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .agenda-drag-source{opacity:.35}
+.pulso-zen-row.drag-ready{outline:2px solid var(--blue);outline-offset:-2px;border-radius:10px;background:var(--panel2)}
+.drag-ready .agenda-drag-handle{background:var(--blue);color:var(--bg);transform:scale(1.06)}
 .agenda-drag-ghost{position:fixed;z-index:2147483647;pointer-events:none;max-width:min(75vw,320px);padding:12px 15px;border:1px solid #8ab6ff;border-radius:12px;background:#182b44;color:#f3f7ff;box-shadow:0 8px 25px #0008;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agenda-drop-target{outline:2px solid #72b8ec;outline-offset:-2px}
 .agenda-drop-before{box-shadow:0 -3px 0 #8dcaff!important}
@@ -1465,7 +1467,7 @@ function compactTaskRow(t){
  return '<article class="task pulso-zen-row '+(open?'is-open ':'')+(t.done?'done':'')+'" data-task="'+E(t.id)+'" draggable="false">'+
  '<div class="pulso-zen-line">'+
  '<input class="check-task pulso-zen-check" type="checkbox" data-action="toggleTask" data-id="'+E(t.id)+'" '+(t.done?'checked':'')+' aria-label="Completar '+E(t.title)+'">'+
- '<button type="button" class="pulso-zen-title" data-action="toggleTaskDetails" data-id="'+E(t.id)+'" aria-expanded="'+(open?'true':'false')+'" title="Mostrar u ocultar los detalles">'+planTimeBadge(t)+E(t.title)+'</button>'+activityClockButton(t)+'<button type="button" class="agenda-drag-handle" aria-label="Mover '+E(t.title)+'" title="Arrastra para mover · toca para elegir destino">⠿</button>'+
+ '<button type="button" class="pulso-zen-title" data-action="toggleTaskDetails" data-id="'+E(t.id)+'" aria-expanded="'+(open?'true':'false')+'" title="Mostrar u ocultar los detalles">'+planTimeBadge(t)+E(t.title)+'</button>'+activityClockButton(t)+'<button type="button" class="agenda-drag-handle" aria-label="Mover '+E(t.title)+'" title="Mantén medio segundo y arrastra, o suelta para elegir destino">⠿</button>'+
  '</div>'+
  (open?renderInlineTaskSheet(t,logged,extra):t.superTask?superList(t):'')+'</article>';
 }
@@ -2599,7 +2601,8 @@ function moveTaskNow(id,sheet){
   if(ui.page==='plan')requestAnimationFrame(()=>{jumpToAgendaBlock(current);});
  }
 }
-let agendaDrag=null,agendaDragFrame=0,agendaDragClickUntil=0;
+const HOLD_TO_MOVE_MS=500, HOLD_SLOP=10;
+let agendaDrag=null,agendaDragFrame=0;
 function clearAgendaDrop(){
  document.querySelectorAll('.agenda-drop-target,.agenda-drop-before,.agenda-drop-after').forEach(el=>el.classList.remove('agenda-drop-target','agenda-drop-before','agenda-drop-after'));
 }
@@ -2625,10 +2628,12 @@ function paintAgendaDrop(d){
 function finishAgendaDrag(e,cancel=false){
  const d=agendaDrag;if(!d||e&&e.pointerId!==d.pointer)return;
  const target=!cancel&&d.started&&d.row.isConnected&&ui.date===d.date&&ui.page===d.page?agendaDropAt(d.x,d.y,d.id):null;
+ clearTimeout(d.hold);
+ d.row.classList.remove('drag-ready');
  agendaDrag=null;cancelAnimationFrame(agendaDragFrame);agendaDragFrame=0;
  d.ghost?.remove();d.row.classList.remove('agenda-drag-source');document.body.classList.remove('agenda-drag-active');clearAgendaDrop();
  try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer);}catch{}
- if(d.started)agendaDragClickUntil=Date.now()+450;
+ if(!cancel&&d.ready&&!d.started&&d.row.isConnected&&Math.hypot(d.x-d.startX,d.y-d.startY)<HOLD_SLOP)chooseTaskDestination(d.handle);
  if(target&&!target.self)moveAgendaTask(d.id,target.list.dataset.drop,target.list.dataset.category,target.anchor?.dataset.task,target.after);
 }
 function agendaDragTick(){
@@ -2647,14 +2652,33 @@ root.addEventListener('pointerdown',e=>{
  const row=handle.closest('.task'),task=taskFromId(row?.dataset.task);
  if(!task)return;
  agendaDrag={handle,row,id:task.id,date:ui.date,page:ui.page,pointer:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,started:false,title:task.title};
+ const d=agendaDrag;
+ d.hold=setTimeout(()=>{
+  if(agendaDrag!==d||d.scrolling)return;
+  if(!d.row.isConnected||ui.date!==d.date||ui.page!==d.page||document.querySelector('.modal-wrap.visible,.task-inline-sheet')){finishAgendaDrag(null,true);return;}
+  d.ready=true;
+  d.startX=d.x;d.startY=d.y;
+  d.row.classList.add('drag-ready');
+ },HOLD_TO_MOVE_MS);
  try{handle.setPointerCapture(e.pointerId);}catch{}
 });
 document.addEventListener('pointermove',e=>{
  const d=agendaDrag;if(!d||e.pointerId!==d.pointer)return;
+ const lastY=d.y;
  d.x=e.clientX;d.y=e.clientY;
+ if(!d.ready){
+  // The handle owns touch events, so forward early swipes to the page.
+  if(!d.scrolling&&Math.hypot(d.x-d.startX,d.y-d.startY)<HOLD_SLOP)return;
+  clearTimeout(d.hold);
+  if(e.pointerType==='touch'||e.pointerType==='pen'){
+   window.scrollBy({top:(d.scrolling?lastY:d.startY)-d.y,behavior:'instant'});
+  }
+  d.scrolling=true;
+  return;
+ }
  if(!d.started&&Math.hypot(d.x-d.startX,d.y-d.startY)<7)return;
  if(!d.started){
-  d.started=true;d.row.classList.add('agenda-drag-source');document.body.classList.add('agenda-drag-active');
+  d.started=true;d.row.classList.remove('drag-ready');d.row.classList.add('agenda-drag-source');document.body.classList.add('agenda-drag-active');
   const ghost=document.createElement('div');ghost.className='agenda-drag-ghost';ghost.textContent='⠿  '+d.title;document.body.appendChild(ghost);d.ghost=ghost;
   agendaDragFrame=requestAnimationFrame(agendaDragTick);
  }
@@ -2674,11 +2698,14 @@ root.addEventListener('click',e=>{
  const h=e.target.closest('.agenda-drag-handle');
  if(!h)return;
  e.preventDefault();e.stopImmediatePropagation();
- if(Date.now()<agendaDragClickUntil||document.querySelector('.task-inline-sheet,.modal-wrap.visible'))return;
+ if(e.detail===0&&!e.pointerType)chooseTaskDestination(h);
+},true);
+function chooseTaskDestination(h){
+ if(document.querySelector('.task-inline-sheet,.modal-wrap.visible'))return;
  const task=taskFromId(h.closest('.task')?.dataset.task);if(!task)return;
  modal(modalHead('Mover tarea')+'<p class="muted">'+E(task.title)+'</p><form id="agenda-move-form"><div class="field"><label for="agenda-move-block">Bloque horario</label><select id="agenda-move-block">'+BLOCKS.map(b=>'<option value="'+E(b.id)+'" '+(task.block===b.id?'selected':'')+'>'+E(b.start+' · '+b.title)+'</option>').join('')+'</select></div><div class="field"><label for="agenda-move-category">Categoría</label><select id="agenda-move-category"><option value="office" '+(taskCategory(task)==='office'?'selected':'')+'>Oficina</option><option value="movement" '+(taskCategory(task)==='movement'?'selected':'')+'>Movimiento</option></select></div><button class="btn primary" type="submit">Mover al final de la categoría</button></form>');
  document.getElementById('agenda-move-form').addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();const b=document.getElementById('agenda-move-block').value,c=document.getElementById('agenda-move-category').value;closeModal();moveAgendaTask(task.id,b,c,null,true);});
-},true);
+}
 /* Native HTML drag remains available for older/detailed task rows, not the touch handle. */
 let dragged=null;
 root.addEventListener('dragstart',e=>{const el=e.target.closest('.task');if(!el)return;if(el.classList.contains('pulso-zen-row')||document.querySelector('.task-inline-sheet')||e.target.closest('button,input,select,textarea')){e.preventDefault();return;}dragged=el.dataset.task;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragged);});
