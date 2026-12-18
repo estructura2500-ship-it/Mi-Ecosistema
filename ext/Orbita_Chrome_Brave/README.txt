@@ -1,0 +1,1 @@
+ÓRBITA 2.0 · Primero exporta tu JSON en Configuración. Sustituye los archivos en la misma carpeta de la extensión y pulsa Recargar en chrome://extensions o brave://extensions. Conecta tu cuenta de Mi Ecosistema para combinar la biblioteca privada. Mi feed permite elegir protección, etiquetas y límites. El visor depende de cada plataforma.
