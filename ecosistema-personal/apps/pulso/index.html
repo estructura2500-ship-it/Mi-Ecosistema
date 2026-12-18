@@ -1435,15 +1435,19 @@ function occasionEntry(r){
 }
 function occasionPanel(){
  const choices=occasionChoices(),imports=occasionImports(),today=db.sessions.filter(r=>r.kind==='ocasional'&&r.date===ui.date);
- const first=choices[0];
- return '<details id="oc-panel" class="card" '+(ui.ocOpen||imports.length?'open':'')+'><summary>Actividades ocasionales <span>'+(today.length?dur(sumSec(today)):'＋ Registrar')+'</span></summary>'+
+ const share=new URLSearchParams(location.hash.slice(1));
+ const mins=Number(share.get('min'));
+ const fromOrbita=share.get('orbita') && Number.isInteger(mins) && mins>0 && mins<=1440;
+ const title=fromOrbita?'ÓRBITA · '+share.get('orbita').slice(0,78):'';
+ const first=fromOrbita?null:choices[0];
+ return '<details id="oc-panel" class="card" '+(ui.ocOpen||imports.length||fromOrbita?'open':'')+'><summary>Actividades ocasionales <span>'+(today.length?dur(sumSec(today)):'＋ Registrar')+'</span></summary>'+
  (imports.length?'<div class="oc-invite"><strong>Personas para tu lista privada</strong><p>'+imports.map(E).join(' · ')+'</p><button type="button" class="btn primary small" data-oc-import>Añadir personas</button></div>':'')+
  '<p class="tagline">Registra lo que hiciste el '+E(fmtShort(ui.date))+' sin programar tareas ni crear hábitos.</p>'+
  '<form id="oc-form" class="oc-fields"><label>Actividad<select name="choice">'+choices.map((x,i)=>'<option value="'+i+'">'+E(x.title)+'</option>').join('')+
- '<option value="once">Solo por este día…</option><option value="new">＋ Añadir a mi lista…</option></select></label>'+
- '<label class="oc-name" '+(first?'hidden':'')+'>Nombre<input name="title" maxlength="90" placeholder="¿Qué hiciste?" '+(first?'disabled':'required')+'></label>'+
+ '<option value="once" '+(fromOrbita?'selected':'')+'>Solo por este día…</option><option value="new">＋ Añadir a mi lista…</option></select></label>'+
+ '<label class="oc-name" '+(first?'hidden':'')+'>Nombre<input name="title" maxlength="90" value="'+E(title)+'" placeholder="¿Qué hiciste?" '+(first?'disabled':'required')+'></label>'+
  '<label>Área<select name="area">'+optionAreas(first?.area||'Casa')+'</select></label>'+
- '<label>Tiempo<input name="duration" type="text" placeholder="30 min o 1:30" inputmode="text" maxlength="10" autocomplete="off" required></label>'+
+ '<label>Tiempo<input name="duration" type="text" value="'+(fromOrbita?mins:'')+'" placeholder="30 min o 1:30" inputmode="text" maxlength="10" autocomplete="off" required></label>'+
  companionPanel()+'<button class="btn primary" type="submit">Registrar</button></form>'+
  '<div class="oc-links"><button class="btn small" type="button" data-oc-pin hidden>Guardar en la lista sin registrar</button><button class="btn small" type="button" data-oc-drop '+(first?'':'hidden')+'>Quitar de mi lista</button><button class="btn small" type="button" data-oc-report>Ver estadísticas</button></div>'+
  today.slice().reverse().map(occasionEntry).join('')+'</details>';
@@ -1504,6 +1508,7 @@ function recordOccasion(pinOnly){
  const logs=db.sessions.slice();
  if(!pinOnly)logs.push({id:aid(),kind:'ocasional',people,oneDay:choice==='once',date:ui.date,title,area,seconds,nonProductiveSeconds:0,taskId:null,objective:'Actividades ocasionales',note:'',createdAt:new Date().toISOString()});
  if(!saveOccasions(menu,logs,people))return;
+ if(new URLSearchParams(location.hash.slice(1)).has('orbita'))history.replaceState(null,'',location.pathname+location.search);
  ui.ocOpen=true;render();
  const select=document.querySelector('#oc-form [name=choice]');
  if(select&&choice!=='once'){select.value=choice==='new'?String(menu.length-1):choice;select.dispatchEvent(new Event('change',{bubbles:true}));}

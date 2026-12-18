@@ -2,6 +2,7 @@
 window.PERSONAL_APPS = [
   { id:'basketbrain', name:'Basketbrain', category:'Enfoque y autocontrol', description:'Entrenamiento mental, temporizador y seguimiento personal.', icon:'◉', color:'#7bd2e5', href:'apps/basketbrain/index.html' },
   { id:'pulso', name:'PULSO', category:'Rutinas y hábitos', description:'Plan diario, bloques de tiempo y seguimiento de hábitos.', icon:'⌁', color:'#d8b77e', href:'apps/pulso/index.html' },
+  { id:'orbita', name:'ÓRBITA', category:'Biblioteca personal', description:'Guarda enlaces, organiza tus colecciones y reproduce tu propio feed de videos.', icon:'◎', color:'#ffbc78', href:'apps/orbita/' },
   { id:'juego-de-honor', name:'Juego de Honor Skill Lab', category:'Baloncesto', description:'Dribble, puntería, combinaciones y progreso.', icon:'◈', color:'#f1a96c', href:'apps/juego-de-honor/index.html' },
   { id:'calistenia', name:'Calistenia', category:'Fuerza y habilidades', description:'Catálogo de habilidades, rutinas y sesiones.', icon:'△', color:'#d88779', href:'apps/calistenia/index.html' },
   { id:'patinaje', name:'Patinaje', category:'Patinaje artístico y slalom', description:'Habilidades, objetivos, notas e historial.', icon:'✳', color:'#dd8292', href:'apps/patinaje/cloud.html' },
