@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
  UpdateManager updates;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean resumed=false, ready=false, requestedOverlay=false;
+ long overlayRequestUntil=0;
  boolean clockCommandPending=false;
  String commandToken="",planToken="";
  static String clockFeedback="";
@@ -48,6 +49,7 @@ public class MainActivity extends Activity {
     if(planToken.isEmpty()||!("PULSO_PLAN_V1:"+planToken).equals(message)){result.cancel();return true;}
     if(!ready||!trusted(v.getUrl())||value==null){result.cancel();return true;}
     if("permissions".equals(value))handler.post(()->alarmPermissions());
+    else if("show-overlay".equals(value))overlayRequestUntil=SystemClock.elapsedRealtime()+5000;
     else if("overlay".equals(value))handler.post(MainActivity.this::overlay);
     else if("update-app".equals(value))handler.post(()->updates.check(true));
     else if("update-help".equals(value))handler.post(()->updates.installationHelp());
@@ -72,11 +74,11 @@ public class MainActivity extends Activity {
     }
     return true;
    }
-   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;stateAt=0;}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;overlayRequestUntil=0;stateAt=0;}
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
   updates=new UpdateManager(this);
-  web.loadUrl(URL+"?view=plan&controls=2");handler.post(poll);
+  web.loadUrl(URL+"?view=plan&controls=3");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
@@ -126,7 +128,12 @@ public class MainActivity extends Activity {
   paintAppearance();
   if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())&&!clockCommandPending){
    alarmStatus();installListener();
-   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;paintAppearance();stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());}}}catch(Exception ignored){}});
+   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;paintAppearance();stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());
+    if(overlayRequestUntil>stateAt&&resumed&&ready&&trusted(web.getUrl())&&state.optJSONObject("timer")!=null){
+     overlayRequestUntil=0;
+     if(!ClockService.running&&!requestedOverlay&&!state.optBoolean("locked",false))overlay();
+    }
+   }}}catch(Exception ignored){}});
 
   }
   handler.postDelayed(this,1000);
