@@ -104,13 +104,14 @@ with sync_playwright() as w:
  shot(p,'side')
  import base64
  data=base64.b64encode(open('web/check.webm','rb').read()).decode()
+ c.on('requestfailed',lambda req:print('FAILED',req.url[:120],req.failure))
  c.route('https://www.instagram.com/**',lambda r:r.fulfill(content_type='text/html',body='<html><body><p id="social">Feed</p><video controls width="400" height="300" src="data:video/webm;base64,'+data+'"></video></body></html>'))
  p.goto(origin+'/dashboard.html')
  with c.expect_page(timeout=5500) as popup:
   p.click('.playLink[data-id="3"]')
  isolated=popup.value
  isolated.wait_for_timeout(2600)
- print("INSPECT",isolated.url,isolated.evaluate("({doc:document.body?.innerHTML.slice(0,140), css:document.querySelector('style')?.textContent.slice(0,140), state:document.querySelector('video')?.readyState,visibility:document.visibilityState})"),sw.evaluate('chrome.storage.session.get(null)'))
+ print("INSPECT",isolated.url,isolated.evaluate("({doc:document.body?.innerText.slice(-200), css:document.querySelector('style')?.textContent.slice(0,140), state:document.querySelector('video')?.readyState,visibility:document.visibilityState})"),sw.evaluate('chrome.storage.session.get(null)'))
  isolated.wait_for_selector('video[data-orbita-focus]',timeout=8000)
  assert not isolated.is_visible('#social')
  print('isolation OK')

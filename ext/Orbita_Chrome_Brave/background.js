@@ -74,8 +74,8 @@ async function viewerMessage(msg,sender){
   try{
     await chrome.storage.session.set({[key]:{url:url.href,token:msg.token,end}});
     await chrome.alarms.create(key,{when:Math.min(end||Infinity,Date.now()+21000)});
-    await chrome.declarativeNetRequest.updateSessionRules({addRules:[{id:tab.id+1,priority:1,action:{type:'block'},condition:{tabIds:[tab.id],resourceTypes:['main_frame']}},
-      {id:tab.id+100000000,priority:2,action:{type:'allow'},condition:{tabIds:[tab.id],resourceTypes:['main_frame'],urlFilter:'|'+url.href.split('#')[0]+'|'}}]});
+    await chrome.declarativeNetRequest.updateSessionRules({addRules:[{id:(tab.id%1000000000)*2+1,priority:1,action:{type:'block'},condition:{tabIds:[tab.id],resourceTypes:['main_frame']}},
+      {id:(tab.id%1000000000)*2+2,priority:2,action:{type:'allow'},condition:{tabIds:[tab.id],resourceTypes:['main_frame'],regexFilter:'^'+url.href.split('#')[0].replace(/[.*+?^$(){}|[\]\\]/g,'\\$&')+'(#.*)?$'}}]});
     await chrome.tabs.update(tab.id,{url:url.href});
     return {ok:true,token:msg.token};
   }catch{await closeViewer(tab.id,'blocked');return {ok:false}}
@@ -85,4 +85,4 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
   viewerMessage(msg,sender).then(value=>respond(value||{})).catch(()=>respond({ok:false}));
   return true;
 });
-chrome.tabs.onRemoved.addListener(id=>chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[id+1,id+100000000]}).catch(()=>{}));
+chrome.tabs.onRemoved.addListener(id=>chrome.declarativeNetRequest.updateSessionRules({removeRuleIds:[(id%1000000000)*2+1,(id%1000000000)*2+2]}).catch(()=>{}));
