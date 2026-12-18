@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private long deadline;
     private ValueCallback<Uri[]> picker;
     private boolean ready;
+    private String pendingExport;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -47,10 +48,22 @@ public class MainActivity extends Activity {
                 if (!request.isForMainFrame()) return false;
                 Uri u=request.getUrl();
                 if (u.toString().split("[?#]",2)[0].equals(HOME)) return false;
-                if ("orbita".equals(u.getScheme()) && "focus".equals(u.getHost()) && view.getUrl().startsWith(HOME)) {
+                if ("orbita".equals(u.getScheme()) && "export".equals(u.getHost()) && request.hasGesture() && view.getUrl().startsWith(HOME)) {
+                    library.evaluateJavascript("localStorage.getItem('orbita-data-v1') || ''",encoded->{
+                        try {
+                            pendingExport=new JSONArray("["+encoded+"]").getString(0);
+                            if(pendingExport.isEmpty()){Toast.makeText(MainActivity.this,"Biblioteca vacía",Toast.LENGTH_SHORT).show();return;}
+                            Intent create=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json");
+                            create.addCategory(Intent.CATEGORY_OPENABLE);
+                            create.putExtra(Intent.EXTRA_TITLE,"ORBITA_respaldo.json");
+                            startActivityForResult(create,4);
+                        }catch(JSONException ignored){}
+                    });
+                } else if ("orbita".equals(u.getScheme()) && "focus".equals(u.getHost()) && view.getUrl().startsWith(HOME)) {
                     String url=u.getQueryParameter("url");
                     if(url!=null && allowed(Uri.parse(url))) {
-                        long seconds=Long.parseLong(u.getQueryParameter("seconds").matches("[0-9]{1,5}")?u.getQueryParameter("seconds"):"0");
+                        String limit=u.getQueryParameter("seconds");
+                        long seconds=limit!=null && limit.matches("[0-9]{1,5}")?Long.parseLong(limit):0;
                         openFocus(url,seconds);
                     } else send("blocked",0);
                 } else if(request.hasGesture() && "https".equals(u.getScheme())) {
@@ -92,6 +105,14 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==4 && result==RESULT_OK && data!=null && pendingExport!=null){
+            try(OutputStream stream=getContentResolver().openOutputStream(data.getData())){
+                if(stream==null)throw new IOException();
+                stream.write(pendingExport.getBytes("UTF-8"));
+                Toast.makeText(this,"Respaldo guardado",Toast.LENGTH_SHORT).show();
+            }catch(IOException ex){Toast.makeText(this,"Error al guardar",Toast.LENGTH_SHORT).show();}
+            pendingExport=null;
+        }
         if(code==3 && picker!=null){
             picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));
             picker=null;
@@ -117,6 +138,10 @@ public class MainActivity extends Activity {
             library.evaluateJavascript("location.hash="+JSONObject.quote(link),null);
         } else library.loadUrl(HOME+link);
     }
+    private String platform(String path){
+        String host=Uri.parse(path==null?"":path).getHost();
+        return host==null?"":host.replaceFirst("^.*\\.([a-z]+\\.[a-z]+)$","$1");
+    }
     private boolean allowed(Uri u){
         return "https".equals(u.getScheme()) && u.getHost()!=null && u.getHost().matches("([a-z0-9-]+\\.)*(youtube\\.com|youtu\\.be|instagram\\.com|tiktok\\.com|vimeo\\.com|facebook\\.com|fb\\.watch)");
     }
@@ -131,6 +156,7 @@ public class MainActivity extends Activity {
         focus=view;
         root.addView(view);
         view.setAlpha(0);
+        library.setVisibility(View.INVISIBLE);
         controls=new LinearLayout(this);
         controls.setBackgroundColor(Color.BLACK);
         Button back=new Button(this),pip=new Button(this);
@@ -149,7 +175,7 @@ public class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(!r.isForMainFrame())return false;
-                return ready || !allowed(r.getUrl());
+                return ready || !allowed(r.getUrl()) || !platform(v.getUrl()).equals(platform(r.getUrl().toString()));
             }
             @Override public void onPageStarted(WebView v,String path,android.graphics.Bitmap icon){
                 v.setAlpha(0);
@@ -193,7 +219,7 @@ public class MainActivity extends Activity {
         leaveFull();
         WebView old=focus;focus=null;
         root.removeView(old);root.removeView(controls);controls=null;
-        old.destroy();send(event,time);
+        old.destroy();library.setVisibility(View.VISIBLE);send(event,time);
     }
     @Override public void onBackPressed(){
         if(fullscreen!=null)leaveFull();

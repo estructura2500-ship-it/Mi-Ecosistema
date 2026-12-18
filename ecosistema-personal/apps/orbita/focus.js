@@ -18,6 +18,8 @@
   ].join('');
   document.documentElement.append(style);
   const initial = location.origin + location.pathname + location.search;
+  const isPost = /^\/(?:watch|reels?|shorts|p|tv|videos?|share|t|embed|live)\b/.test(location.pathname) ||
+    /\/(?:videos?|reel)\//.test(location.pathname) || (location.hostname.endsWith('vimeo.com') && /^\/\d+/.test(location.pathname));
   let video, done = false, timer, deadline = Date.now() + 14000;
   const report = (event, time = 0) => {
     if (android) window.orbitaFocusResult = {event,time};
@@ -33,11 +35,12 @@
   }
   function inspect() {
     if (done) return;
-    if (!style.isConnected || initial !== location.origin + location.pathname + location.search) return finish('blocked');
+    if (!isPost || !style.isConnected || initial !== location.origin + location.pathname + location.search) return finish('blocked');
     if (video) {
       if (!video.isConnected || video.error) return finish('blocked');
       if (video.ended) return finish('ended');
-      if (!video.paused) report('playing',video.currentTime);
+      if (!video.paused && video.readyState>=2) report('playing',video.currentTime);
+      else if(video.paused)report('ready',video.currentTime);
       return;
     }
     if (Date.now() > deadline) return finish('blocked');
@@ -54,12 +57,22 @@
     video.dataset.orbitaFocus = '';
     video.addEventListener('ended',()=>finish('ended'),true);
     video.addEventListener('emptied',()=>finish('blocked'),true);
+    for (const other of document.querySelectorAll('video'))if(other!==video)other.pause();
+    document.addEventListener('play',e=>{if(e.target!==video && e.target instanceof HTMLMediaElement)e.target.pause()},true);
     if (!android) {
       const close=document.createElement('button');
       close.dataset.orbitaExit='';
       close.textContent='× Volver a ÓRBITA';
       close.onclick=()=>finish('closed');
       document.body.append(close);
+      if(document.pictureInPictureEnabled){
+        const pip=close.cloneNode();
+        pip.style.setProperty('right','auto','important');
+        pip.style.setProperty('left','14px','important');
+        pip.textContent='Flotante';
+        pip.onclick=()=>video.requestPictureInPicture().catch(()=>{pip.textContent='No disponible'});
+        document.body.append(pip);
+      }
     }
     report('ready');
   }
