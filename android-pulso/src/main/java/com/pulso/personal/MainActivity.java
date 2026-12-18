@@ -20,9 +20,7 @@ public class MainActivity extends Activity {
  static JSONObject state;
  static long stateAt=0;
  WebView web;
- LinearLayout layout,bar;
- Button floating,update;
- View divider;
+ LinearLayout layout;
  int paintedSky=-1;
  String appearance="auto";
  UpdateManager updates;
@@ -42,21 +40,6 @@ public class MainActivity extends Activity {
   getWindow().setStatusBarColor(PulsoSkin.BG);
   getWindow().setNavigationBarColor(PulsoSkin.BG);
   getWindow().getDecorView().setSystemUiVisibility(0);
-  // Agenda and navigation are shared with the web; this row is only for Android controls.
-  bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
-  bar.setPadding(PulsoSkin.dp(this,12),PulsoSkin.dp(this,5),PulsoSkin.dp(this,12),PulsoSkin.dp(this,5));
-  bar.setBackgroundColor(PulsoSkin.BG);
-  floating=PulsoSkin.button(this,"Relojes flotantes",12,PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE);
-  update=PulsoSkin.button(this,"Actualizar app",12,PulsoSkin.MUTED,PulsoSkin.PANEL,PulsoSkin.STROKE);
-  floating.setContentDescription("Activar o cerrar los relojes flotantes de Android");
-  update.setContentDescription("Buscar actualizaciones de PULSO");
-  LinearLayout.LayoutParams primary=new LinearLayout.LayoutParams(0,-2,1);
-  primary.rightMargin=PulsoSkin.dp(this,8);
-  bar.addView(floating,primary);
-  bar.addView(update,new LinearLayout.LayoutParams(0,-2,1));
-  layout.addView(bar);
-  divider=new View(this);divider.setBackgroundColor(PulsoSkin.STROKE);
-  layout.addView(divider,new LinearLayout.LayoutParams(-1,PulsoSkin.dp(this,1)));
   web=new WebView(this);web.setBackgroundColor(PulsoSkin.BG);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);paintAppearance();
   WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebChromeClient(new WebChromeClient(){
@@ -65,6 +48,9 @@ public class MainActivity extends Activity {
     if(planToken.isEmpty()||!("PULSO_PLAN_V1:"+planToken).equals(message)){result.cancel();return true;}
     if(!ready||!trusted(v.getUrl())||value==null){result.cancel();return true;}
     if("permissions".equals(value))handler.post(()->alarmPermissions());
+    else if("overlay".equals(value))handler.post(MainActivity.this::overlay);
+    else if("update-app".equals(value))handler.post(()->updates.check(true));
+    else if("update-help".equals(value))handler.post(()->updates.installationHelp());
     else if("dismiss".equals(value))stopService(new Intent(MainActivity.this,PlanSound.class));
     else if(value.startsWith("[")){
      PlanAlarm.schedule(MainActivity.this,value,false);
@@ -89,9 +75,8 @@ public class MainActivity extends Activity {
    @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;stateAt=0;}
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
-  floating.setOnClickListener(v->overlay());
-  updates=new UpdateManager(this);update.setOnClickListener(v->updates.check(true));update.setOnLongClickListener(v->{updates.installationHelp();return true;});
-  web.loadUrl(URL+"?view=plan");handler.post(poll);
+  updates=new UpdateManager(this);
+  web.loadUrl(URL+"?view=plan&controls=2");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
@@ -103,19 +88,17 @@ public class MainActivity extends Activity {
   int sky=PulsoSkin.currentSky(appearance);
   if(sky==paintedSky)return;
   paintedSky=sky;
-  int bg=PulsoSkin.color(sky,PulsoSkin.BG),edge=PulsoSkin.color(sky,PulsoSkin.STROKE);
-  layout.setBackgroundColor(bg);bar.setBackgroundColor(bg);web.setBackgroundColor(bg);divider.setBackgroundColor(edge);
+  int bg=PulsoSkin.color(sky,PulsoSkin.BG);
+  layout.setBackgroundColor(bg);web.setBackgroundColor(bg);
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   int flags=getWindow().getDecorView().getSystemUiVisibility();
   int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
   getWindow().getDecorView().setSystemUiVisibility(sky==0?flags|light:flags&~light);
-  PulsoSkin.paintButton(this,floating,PulsoSkin.color(sky,PulsoSkin.BLUE),PulsoSkin.color(sky,PulsoSkin.BLUE_SURFACE),PulsoSkin.color(sky,PulsoSkin.BLUE_STROKE));
-  PulsoSkin.paintButton(this,update,PulsoSkin.color(sky,PulsoSkin.MUTED),PulsoSkin.color(sky,PulsoSkin.PANEL),edge);
  }
  void alarmStatus(){
   if(!ready||!trusted(web.getUrl()))return;
   boolean exact=PlanAlarm.exact(this),alerts=PlanAlarm.notifications(this);
-  web.evaluateJavascript("window.PulsoAlarmsAndroid?.("+exact+","+alerts+","+JSONObject.quote(PlanSound.current)+","+JSONObject.quote(planToken)+")",null);
+  web.evaluateJavascript("window.PulsoAlarmsAndroid?.("+exact+","+alerts+","+JSONObject.quote(PlanSound.current)+","+JSONObject.quote(planToken)+","+ClockService.running+")",null);
  }
  void alarmPermissions(){
   if(!resumed||!ready||!trusted(web.getUrl()))return;

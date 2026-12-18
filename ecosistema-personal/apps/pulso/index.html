@@ -800,7 +800,21 @@ html[data-tone=night] body .ecs-open{background:#322728;color:#fff4e9}
  #mobile-nav::-webkit-scrollbar{display:none}
 }
 </style>
-</head>
+<style>
+#active-sessions{position:sticky;top:env(safe-area-inset-top,0px);z-index:32;background:var(--panel2);border-radius:14px;box-shadow:0 3px 12px #0002}
+#active-sessions section{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:7px 9px;border:1px solid var(--stroke);border-radius:14px}
+#active-sessions strong{flex:1 1 140px;font-size:14px;overflow-wrap:anywhere}
+#active-sessions time{font-variant-numeric:tabular-nums;font-weight:700;font-size:16px}
+#active-sessions small{display:block;color:var(--muted);font-size:11px}
+#active-sessions nav,.duration-entry{display:flex;gap:5px;flex-wrap:wrap}
+.duration-entry input{flex:1;min-width:100px;width:auto}
+#active-sessions .btn{padding:7px 9px}
+body .agenda-jump{top:calc(var(--sessions-height,0px) + env(safe-area-inset-top,0px))}
+body.notes-page #shell .main{display:flex;flex-direction:column}
+body.notes-page #content{flex:1}
+body:has(#modal-wrap.visible) .ecs-open,.ecs-pulso-locked [data-phone],html:not(.pulso-phone) .phone-settings,html.nb-full #active-sessions{display:none!important}
+.phone-settings{margin-bottom:14px}
+</style></head>
 <body class="pulso-auth-loading">
 <div id="pulso-auth-loading" role="status"><strong>PULSO</strong><p>Comprobando tu sesión privada…</p><button type="button" onclick="location.reload()">Volver a cargar</button></div>
 <div id="shell" class="app"><aside class="side"><div class="brand"><div class="brandmark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
@@ -811,7 +825,7 @@ html[data-tone=night] body .ecs-open{background:#322728;color:#fff4e9}
  <path d="M0-19v-4M0 19v4M19 0h4M-19 0h-4M13 13l3 3M-13-13l-3-3M-13 13l-3 3M13-13l3-3"/>
  </g>
  <path d="M15 71H40L53 37L72 99L84 71H112" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-</svg></div><div><strong>PULSO<span style="color:var(--red)">.</span></strong><small>Skill Lab · Life OS</small></div></div><div class="side-label">Tu espacio</div><nav class="nav" id="sidebar"></nav><div class="side-bottom"><div class="levelcard"><div class="tiny">TU PROGRESO · XP</div><strong id="side-level">Nivel 1 · Inicio</strong><div class="levelbar"><i id="side-xp"></i></div><div class="tiny" id="side-xp-sub" style="margin-top:7px">0 / 250 XP</div></div><div class="side-foot">Tus datos quedan en este navegador. Haz respaldos periódicos.</div></div></aside><main class="main"><header class="topbar"><div><h1 id="page-title">Mi día</h1><div class="subheading" id="page-subtitle">Un espacio para decidir, actuar y mejorar.</div><span style="font-size:10px;color:var(--muted);letter-spacing:.04em" title="Versión de la ficha de actividades">PULSO · V9.4 · Agenda y sesiones</span></div><div class="top-actions"><div class="date-nav"><button data-action="prevDate" aria-label="Día anterior">‹</button><input type="date" id="main-date" aria-label="Fecha del plan"><button data-action="nextDate" aria-label="Día siguiente">›</button></div><button class="btn ghost small" data-action="goToday">Hoy</button><button class="btn primary small" data-action="newTask">＋ Tarea</button><button class="btn ghost small" data-action="startTimer" title="Iniciar sesión libre de 15 minutos">⏱ Timer</button><button class="btn ghost small" data-action="startGeneralStopwatch" title="Cronómetro independiente">⏱ Cronómetro</button><button type="button" class="btn ghost small" data-page="relojes">◷ Relojes</button><button type="button" class="btn ghost small" data-action="pulsoAccount">☁ Mi cuenta</button><button type="button" class="btn ghost small" data-action="exportJSON">↓ Respaldo</button></div></header><div id="content"></div></main><nav class="mobile-nav" id="mobile-nav"></nav></div>
+</svg></div><div><strong>PULSO<span style="color:var(--red)">.</span></strong><small>Skill Lab · Life OS</small></div></div><div class="side-label">Tu espacio</div><nav class="nav" id="sidebar"></nav><div class="side-bottom"><div class="levelcard"><div class="tiny">TU PROGRESO · XP</div><strong id="side-level">Nivel 1 · Inicio</strong><div class="levelbar"><i id="side-xp"></i></div><div class="tiny" id="side-xp-sub" style="margin-top:7px">0 / 250 XP</div></div><div class="side-foot">Tus datos quedan en este navegador. Haz respaldos periódicos.</div></div></aside><main class="main"><div id="active-sessions" hidden></div><header class="topbar"><div><h1 id="page-title">Mi día</h1><div class="subheading" id="page-subtitle">Un espacio para decidir, actuar y mejorar.</div><span style="font-size:10px;color:var(--muted);letter-spacing:.04em" title="Versión de la ficha de actividades">PULSO · V9.4 · Agenda y sesiones</span></div><div class="top-actions"><div class="date-nav"><button data-action="prevDate" aria-label="Día anterior">‹</button><input type="date" id="main-date" aria-label="Fecha del plan"><button data-action="nextDate" aria-label="Día siguiente">›</button></div><button class="btn ghost small" data-action="goToday">Hoy</button><button class="btn primary small" data-action="newTask">＋ Tarea</button><button class="btn ghost small" data-action="startTimer" title="Iniciar sesión libre de 15 minutos">⏱ Timer</button><button class="btn ghost small" data-action="startGeneralStopwatch" title="Cronómetro independiente">⏱ Cronómetro</button><button type="button" class="btn ghost small" data-page="relojes">◷ Relojes</button><button type="button" class="btn ghost small" data-action="pulsoAccount">☁ Mi cuenta</button><button type="button" class="btn ghost small" data-action="exportJSON">↓ Respaldo</button></div></header><div id="content"></div></main><nav class="mobile-nav" id="mobile-nav"></nav></div>
 <div id="modal-wrap" class="modal-wrap"><div id="modal" class="modal" role="dialog" aria-modal="true"></div></div><div id="timer-dock" class="timer-dock"></div><div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
 <script>
 (() => { 'use strict';
@@ -1460,7 +1474,7 @@ document.addEventListener('click',e=>{
   else if(clock.running)timerPause();else timerResume();
   paintStepClocks();return;
  }
- if(clock?.running){toast('Pausa o guarda el temporizador actual antes de iniciar otro.');return;}
+ if(clock?.running){showBusyTimer();return;}
  const sheet=btn.closest('.task-inline-sheet');
  if(sheet){
   if(!row.querySelector('input[type=text]').value.trim()){toast('Escribe el paso antes de iniciar.');return;}
@@ -1549,7 +1563,7 @@ function startTimer(taskId=null, goalMinutes=null, sheet=null){
  const {task,step}=taskId?timerChoice(ui.date,taskId):{};
  if(taskId&&!task){toast('Vuelve a seleccionar la actividad de hoy.');return}
  if(!step&&(task?.superTask||sheet?.querySelector('[data-super]')?.checked)){toast('Selecciona el temporizador de un paso.');return;}
- if(db.timer){if(db.timer.running){toast('Pausa o guarda el temporizador actual antes de iniciar otro.');return}if(!releasePulsoSession('timer',true))return;}
+ if(db.timer){if(db.timer.running){showBusyTimer();return}if(!releasePulsoSession('timer',true))return;}
  if(task&&sheet&&sheet.dataset.inlineTask===String(task.id)){
   task.steps=pulsoReadStepRows(sheet);
   task.objective=sheet.querySelector('[data-inline-objective]').value.trim();
@@ -1754,7 +1768,7 @@ document.addEventListener('click',async e=>{
  case 'pause-timer':timerPause();break;case 'resume-timer':timerResume();break;case 'save-timer':timerEnd();break;case 'release-timer':releasePulsoSession('timer');break;case 'extend-timer':extendPulsoTimer(1);break;
  case 'reset-timer':resetPulsoSession('timer');break;case 'discard-timer':discardPulsoSession('timer');break;
  case 'start-stopwatch':startGeneralStopwatch();break;case 'pause-stopwatch':pauseGeneralStopwatch();break;case 'resume-stopwatch':resumeGeneralStopwatch();break;
- case 'save-stopwatch':saveGeneralStopwatch();break;case 'release-stopwatch':releasePulsoSession('stopwatch');break;case 'reset-stopwatch':resetPulsoSession('stopwatch');break;case 'discard-stopwatch':discardPulsoSession('stopwatch');break;
+ case 'save-stopwatch':timerEnd('stopwatch');break;case 'release-stopwatch':releasePulsoSession('stopwatch');break;case 'reset-stopwatch':resetPulsoSession('stopwatch');break;case 'discard-stopwatch':discardPulsoSession('stopwatch');break;
  case 'install':if(pulsoInstallPrompt){try{await pulsoInstallPrompt.prompt();}catch(err){toast('Usa el menú del navegador para instalar PULSO.');}pulsoInstallPrompt=null;}else{toast('Abre el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.');}break;
  }
 });
@@ -1992,7 +2006,7 @@ function renderAreas(){let date=ui.date,monday=weekStart(date),end=datePlus(mond
 function renderTime(){let s=sessionsIn(ui.timeScope,ui.date),useful=sumSec(s),extra=s.reduce((n,x)=>n+num(x.nonProductiveSeconds),0),byArea=areaTotals(s),obj={};s.forEach(x=>{let k=x.objective||'Sin objetivo específico';obj[k]=(obj[k]||0)+num(x.seconds)});let list=s.slice().sort((a,b)=>(b.date+' '+(b.createdAt||'')).localeCompare(a.date+' '+(a.createdAt||'')));return '<div class="grid three"><div class="card stat"><div class="label">Tiempo productivo</div><strong>'+dur(useful)+'</strong><small>Este sí cuenta para las metas y XP</small></div><div class="card stat redish"><div class="label">Tiempo adicional no productivo</div><strong>'+dur(extra)+'</strong><small>Solo cuando lo identificas y registras</small></div><div class="card stat"><div class="label">Tiempo invertido total</div><strong>'+dur(useful+extra)+'</strong><small>'+s.length+' registros en el período</small></div></div>'+h2('Análisis por tema y objetivo','El tiempo no productivo se guarda, pero no se suma a las metas.','<div class="row"><select class="btn" id="time-scope">'+[['day','Día'],['week','Semana'],['month','Mes']].map(([k,l])=>'<option value="'+k+'" '+(ui.timeScope===k?'selected':'')+'>'+l+'</option>').join('')+'</select><button class="btn primary small" data-action="newSession">'+ic('plus')+' Añadir sesión</button></div>')+'<div class="grid two"><div class="card"><h3 class="mini-panel-title">Productivo por área</h3>'+barsFromEntries(byArea,db.areas.length)+'</div><div class="card"><h3 class="mini-panel-title">Productivo por objetivo</h3>'+barsFromEntries(Object.entries(obj).sort((a,b)=>b[1]-a[1]),15)+'</div></div>'+h2('Historial completo','Incluye ambas clases de minutos.','<button class="btn small" data-action="exportCSV">Exportar CSV</button>')+'<div class="card">'+(list.length?list.map(s=>'<div class="log-row"><div class="when">'+E(fmtShort(s.date))+'<small>'+(s.startTime?E(s.startTime)+' · ':'')+E(s.kind==='timer'?'Cronómetro':'Manual')+'</small></div><div><strong>'+E(s.area||'Sin área')+'</strong></div><div><strong>'+E(s.title||s.objective||'Registro')+'</strong><small>'+E(s.note||s.objective||'')+'</small></div><div><strong>'+dur(s.seconds)+'</strong>'+(s.nonProductiveSeconds?'<small>+'+dur(s.nonProductiveSeconds)+' extra</small>':'')+'</div><button class="delete" title="Eliminar registro" data-action="deleteSession" data-id="'+s.id+'">'+ic('trash')+'</button></div>').join(''):'<div class="empty-panel">Todavía no has registrado sesiones.</div>')+'</div>'}
 function renderRewards(){let earned=xp(),spent=rewardSpent(),balance=rewardBalance();return '<section class="card"><div class="eyebrow">RECOMPENSAS · GAMIFICACIÓN</div><h2>Acumula puntos. Elige tus premios.</h2><div class="summary-metrics">'+weekChart('XP ganados',earned,'XP','Acciones y sesiones productivas')+weekChart('XP gastados',spent,'XP','Premios canjeados')+weekChart('XP disponibles',balance,'XP','Saldo para canjear')+weekChart('Nivel',lvl().level,'','Cada 250 XP subes un nivel')+'</div><p class="tagline">Ganas 10 XP por tarea terminada, 5 XP por hábito cumplido y 2 XP por cada 10 minutos productivos (acumulados). El tiempo extra no productivo no genera XP.</p></section>'+h2('Mis premios','Puedes crear premios personalizados con nombre, coste y descripción.','<button class="btn primary small" data-action="newReward">'+ic('plus')+' Crear premio</button>')+'<div class="reward-list">'+(db.rewards.length?db.rewards.map(r=>'<div class="reward-item"><div class="eyebrow">RECOMPENSA</div><h3>'+E(r.name)+'</h3><p>'+E(r.description||'Tu premio personalizado')+'</p><div class="row"><strong class="reward-cost">'+num(r.cost)+' XP</strong><div class="row"><button class="btn small" data-action="editReward" data-id="'+r.id+'">Editar</button><button class="btn primary small" data-action="claimReward" data-id="'+r.id+'" '+(balance<num(r.cost)?'disabled':'')+'>Canjear</button></div></div></div>').join(''):'<div class="empty-day">Crea tu primera recompensa.</div>')+'</div>'+h2('Premios canjeados','Historial de lo que ya te has dado.')+'<div class="card">'+(db.claims.length?db.claims.slice().reverse().map(c=>'<div class="next-task"><div class="info"><strong>'+E(c.name)+'</strong><small>'+E(c.date)+'</small></div><span class="pill redpill">−'+num(c.cost)+' XP</span></div>').join(''):'<div class="tagline">Todavía no hay premios canjeados.</div>')+'</div>'}
 function rewardModal(id=null){let r=db.rewards.find(r=>r.id===id);modal(modalHead(r?'Editar premio':'Nuevo premio')+'<form id="reward-form"><input type="hidden" name="id" value="'+E(r?.id||'')+'"><div class="field"><label>Premio</label><input name="name" maxlength="100" required value="'+E(r?.name||'')+'" placeholder="Ej. Una salida especial"></div><div class="field"><label>Coste (XP)</label><input type="number" name="cost" required min="1" step="1" value="'+num(r?.cost,100)+'"></div><div class="field"><label>Descripción opcional</label><textarea name="description">'+E(r?.description||'')+'</textarea></div><div class="modal-actions">'+(r?'<button type="button" class="btn danger" data-action="deleteReward" data-id="'+r.id+'">Eliminar premio</button>':'')+'<button type="button" class="btn" data-action="closeModal">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form>')}
-function renderDatos(){return soundSection()+'<div class="grid two"><section class="card"><h2>Aspecto de PULSO</h2><p class="tagline">El modo automático sigue la hora local de tu dispositivo.</p><div class="theme-picker">'+[['auto','Automático'],['morning','Mañana'],['afternoon','Tarde'],['night','Noche']].map(([key,label])=>'<button class="btn '+(skyMode()===key?'primary':'')+'" data-action="setTheme" data-mode="'+key+'" aria-pressed="'+(skyMode()===key)+'">'+label+'</button>').join('')+'</div><p class="tagline">Mañana desde las 7 a. m. · Tarde desde las 2 p. m. · Noche desde las 8 p. m.</p><div class="divider"></div><h3>Tu jornada</h3><p class="tagline">08:00–23:00 = 15 horas disponibles. 23:00–00:00 = desconexión. 00:00–08:00 = sueño.</p></section><section class="card"><h2>Datos y respaldos</h2><p class="tagline">Todo funciona en este navegador sin conexión. Usa respaldos antes de cambiar de computador, archivo o navegador.</p><div class="row"><button class="btn primary" data-action="exportJSON">'+ic('download')+' Exportar JSON</button><button class="btn" data-action="importJSON">Restaurar respaldo</button><button class="btn" data-action="exportCSV">Exportar tiempos CSV</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="tagline">'+db.areas.length+' áreas · '+db.habits.length+' hábitos · '+db.sessions.length+' sesiones · '+db.rewards.length+' premios.</p></section></div>'+h2('Reglas de seguimiento','Métricas simples que respetan tus prioridades.')+'<div class="grid three"><div class="card"><h3>Hábitos</h3><p class="tagline">Importa el porcentaje mensual de días que programaste y efectivamente cumpliste. No medimos rachas.</p></div><div class="card"><h3>Tiempo útil</h3><p class="tagline">Solo las sesiones productivas contribuyen a los objetivos; el tiempo extra es un registro separado.</p></div><div class="card"><h3>Metas y premios</h3><p class="tagline">Mínimo semanal en amarillo, objetivo en verde. Tus XP ganados financian premios configurables.</p></div></div><div class="card" style="margin-top:15px"><button class="btn danger small" data-action="resetData">Borrar todos los datos</button></div>'}
+function renderDatos(){return '<section class="card phone-settings"><h2>Aplicación Android</h2><button class="btn primary" data-phone="update-app">Actualizar app</button> <button class="btn" data-phone="update-help">Ayuda de instalación</button></section>'+soundSection()+'<div class="grid two"><section class="card"><h2>Aspecto de PULSO</h2><p class="tagline">El modo automático sigue la hora local de tu dispositivo.</p><div class="theme-picker">'+[['auto','Automático'],['morning','Mañana'],['afternoon','Tarde'],['night','Noche']].map(([key,label])=>'<button class="btn '+(skyMode()===key?'primary':'')+'" data-action="setTheme" data-mode="'+key+'" aria-pressed="'+(skyMode()===key)+'">'+label+'</button>').join('')+'</div><p class="tagline">Mañana desde las 7 a. m. · Tarde desde las 2 p. m. · Noche desde las 8 p. m.</p><div class="divider"></div><h3>Tu jornada</h3><p class="tagline">08:00–23:00 = 15 horas disponibles. 23:00–00:00 = desconexión. 00:00–08:00 = sueño.</p></section><section class="card"><h2>Datos y respaldos</h2><p class="tagline">Todo funciona en este navegador sin conexión. Usa respaldos antes de cambiar de computador, archivo o navegador.</p><div class="row"><button class="btn primary" data-action="exportJSON">'+ic('download')+' Exportar JSON</button><button class="btn" data-action="importJSON">Restaurar respaldo</button><button class="btn" data-action="exportCSV">Exportar tiempos CSV</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="tagline">'+db.areas.length+' áreas · '+db.habits.length+' hábitos · '+db.sessions.length+' sesiones · '+db.rewards.length+' premios.</p></section></div>'+h2('Reglas de seguimiento','Métricas simples que respetan tus prioridades.')+'<div class="grid three"><div class="card"><h3>Hábitos</h3><p class="tagline">Importa el porcentaje mensual de días que programaste y efectivamente cumpliste. No medimos rachas.</p></div><div class="card"><h3>Tiempo útil</h3><p class="tagline">Solo las sesiones productivas contribuyen a los objetivos; el tiempo extra es un registro separado.</p></div><div class="card"><h3>Metas y premios</h3><p class="tagline">Mínimo semanal en amarillo, objetivo en verde. Tus XP ganados financian premios configurables.</p></div></div><div class="card" style="margin-top:15px"><button class="btn danger small" data-action="resetData">Borrar todos los datos</button></div>'}
 // Agenda stores only text, supported formatting and web links in the PULSO snapshot.
 const notebook={id:null,query:'',detail:false,collapsed:false,full:null};
 const noteNarrow=matchMedia('(max-width:840px)');
@@ -2283,13 +2297,35 @@ function mountNotebook(){
 function render(){if(notebook.full&&ui.page!=='agenda')leaveNoteScreen();ensureDay(ui.date);makeNav();updateLevel();applyTheme();document.body.classList.toggle('notes-page',ui.page==='agenda');document.body.classList.toggle('memory-page',ui.page==='memoria');if(ui.page!=='memoria'){study.id='';study.shown=false;study.undo=null;}document.body.classList.toggle('pulso-clocks-view',ui.page==='relojes');document.getElementById('main-date').value=ui.date;let names={memoria:['Memoria','Repaso espaciado'],agenda:['Agenda','Notas, enlaces y listas'],hoy:['Mi día','Solo lo pendiente: tus pasos de hoy'],plan:['Plan del día','Agenda flexible, con tiempos reales'],habitos:['Hábitos','Tu promedio mensual es más importante que la racha'],tiempo:['Productividad','Tiempo productivo y tiempo extra'],areas:['Áreas y metas','Mínimos, objetivos y 105 horas disponibles'],premios:['Premios','Convierte tu progreso en recompensas'],relojes:['Relojes','Temporizador y cronómetro independientes'],datos:['Configuración','Modo claro, modo oscuro y respaldos']};document.getElementById('page-title').textContent=names[ui.page][0];document.getElementById('page-subtitle').textContent=names[ui.page][1];document.getElementById('content').innerHTML={memoria:renderMemory,agenda:renderNotebook,hoy:renderToday,plan:renderPlan,habitos:habitView,tiempo:renderTime,areas:renderAreas,premios:renderRewards,relojes:renderMobileClocks,datos:renderDatos}[ui.page]();if(ui.page==='plan')paintAlarmStatus();if(ui.page==='agenda')mountNotebook();if(ui.page==='areas')applyAreaFilters();updateTimerDock()}
 function exportCSV(){let rows=[['Fecha','Hora inicio','Área','Objetivo','Tarea','Minutos productivos','Minutos extra no productivos','Minutos totales','Tipo','Nota']];db.sessions.forEach(s=>rows.push([s.date,s.startTime||'',s.area||'',s.objective||'',s.title||'',(num(s.seconds)/60).toFixed(2),(num(s.nonProductiveSeconds)/60).toFixed(2),((num(s.seconds)+num(s.nonProductiveSeconds))/60).toFixed(2),s.kind||'',s.note||'']));let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'PULSO_tiempos_'+nowDate()+'.csv')}
 function resetData(){if(!confirm('¿Borrar todos los registros y preferencias de PULSO?'))return;if(!confirm('¿Descargaste un respaldo? Esta acción no se puede deshacer.'))return;stopAudio();localStorage.removeItem(toneKey);localStorage.removeItem(firedKey);soundPrefs=readSound();soundReady=soundFile=null;fileStore('delete').catch(()=>toast('No se pudo quitar el tono local.'));db=makeDefault();normalize();applyTheme();save();render();toast('Sistema restablecido')}
-function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><p class="tagline">Por defecto, todo será productivo. Solo indica minutos no productivos si los identificas durante la sesión.</p><div class="field"><label>Minutos no productivos dentro del tiempo cronometrado (opcional)</label><input name="extra" type="number" min="0" max="'+Math.round(seconds/60*100)/100+'" step="0.01" value="0"></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+(t.startedAt?new Date(t.startedAt).toTimeString().slice(0,5):'')+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
+function reviewSeconds(value){
+ const raw=String(value||'').trim().replace(',','.');
+ if(!raw)return 0;
+ if(/^\d+(?:\.\d+)?$/.test(raw))return Math.round(Number(raw)*60);
+ const parts=/^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(raw);
+ return parts?Number(parts[1])*3600+Number(parts[2])*60+Number(parts[3]||0):NaN;
+}
+function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><p class="tagline">Introduce minutos o usa horas:minutos con segundos opcionales. Deja el campo vacío si todo fue productivo.</p><div class="field"><label for="review-extra">Tiempo no productivo</label><div class="duration-entry"><input id="review-extra" name="extra" type="text" inputmode="decimal" placeholder="94:46 o 94:46:26" autocomplete="off"><button type="button" class="btn" id="review-colon" aria-label="Insertar dos puntos">:</button><button type="button" class="btn" id="review-all">Todo</button></div></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+(t.startedAt?new Date(t.startedAt).toTimeString().slice(0,5):'')+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button type="button" class="btn danger" id="review-discard">Descartar sin guardar</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
  const form=document.getElementById('timer-end-form');
  form.dataset.stamp=pulsoClockStamp(t);
  const summary=document.createElement('p');
- form.elements.extra.after(summary);
+ const input=form.elements.extra;
+ input.parentNode.after(summary);
+ form.querySelector('#review-colon').onmousedown=e=>e.preventDefault();
+ form.querySelector('#review-colon').onclick=()=>{
+  input.setRangeText(':',input.selectionStart,input.selectionEnd,'end');input.focus();splitTime();
+ };
+ form.querySelector('#review-all').onclick=()=>{input.value=clockFmt(seconds);splitTime();};
+ form.querySelector('#review-discard').onclick=()=>{
+  if(!confirm('¿Descartar esta sesión sin registrar el tiempo?'))return;
+  const result=executePulsoClockCommand({kind,action:'discard-session',confirmed:true,expectedClock:form.dataset.stamp});
+  if(result.ok)closeModal();
+  toast(result.ok?'Tiempo descartado sin registrar':result.error);
+ };
  function splitTime(){
-  const lost=Math.min(seconds,Math.max(0,Math.round(num(form.elements.extra.value)*60)));
+  const lost=reviewSeconds(input.value);
+  const error=!Number.isFinite(lost)?'Usa minutos o el formato 94:46 o 94:46:26.':lost>seconds?'El tiempo supera el total de la sesión.':'';
+  input.setCustomValidity(error);
+  if(error){summary.textContent=error;return;}
   summary.textContent='Productivo: '+clockFmt(seconds-lost)+' · No productivo: '+clockFmt(lost);
  }
  form.elements.extra.addEventListener('input',splitTime);splitTime();
@@ -2503,7 +2539,7 @@ if(f.getAttribute('id')==='session-form'){let date=String(data.get('date')),min=
 
 if(f.getAttribute('id')==='area-form'){let original=String(data.get('original')||''),area=String(data.get('area')||'').trim(),minWeek=Math.max(0,Math.min(105,num(data.get('minWeek')))),targetWeek=Math.max(0,Math.min(105,num(data.get('targetWeek')))),minMonth=Math.max(0,Math.min(500,num(data.get('minMonth')))),targetMonth=Math.max(0,Math.min(500,num(data.get('targetMonth'))));if(!area)return;if(minWeek>targetWeek||minMonth>targetMonth){toast('El objetivo debe ser igual o mayor que el mínimo.');return}if(!original&&db.areas.some(a=>a.toLowerCase()===area.toLowerCase())){toast('El área ya existe.');return}if(!original)db.areas.push(area);db.areaMeta[area]={status:String(data.get('status')),dimension:String(data.get('dimension')),urgency:String(data.get('urgency')),goal:String(data.get('goal')||'').trim(),criterion:String(data.get('criterion')||'').trim(),link:String(data.get('link')||'').trim(),minWeek,targetWeek,minMonth,targetMonth,weekObjectives:String(data.get('weekObjectives')||'').trim(),monthObjectives:String(data.get('monthObjectives')||'').trim()};if(!db.areaCycles)db.areaCycles={};db.areaMeta[area].weekObjectives='';db.areaMeta[area].monthObjectives='';let cycle=cycleOf(area);cycle.weeks[weekStart(ui.date)]=String(data.get('weekObjectives')||'').trim();cycle.months[ui.date.slice(0,7)]=String(data.get('monthObjectives')||'').trim();db.targets[area]=targetWeek;save();closeModal();render();toast('Área actualizada: '+area)}
 if(f.getAttribute('id')==='reward-form'){let id=String(data.get('id')||''),name=String(data.get('name')||'').trim(),cost=Math.max(0,Math.floor(num(data.get('cost')))),description=String(data.get('description')||'').trim();if(!name||!cost){toast('Escribe un nombre y un costo válido.');return}let r=db.rewards.find(r=>r.id===id);if(r)Object.assign(r,{name,cost,description});else db.rewards.push({id:aid(),name,cost,description});save();closeModal();render();toast('Premio guardado')}
-if(f.getAttribute('id')==='timer-end-form'){const kind=f.dataset.clock==='stopwatch'?'stopwatch':'timer';let t=db[kind];if(!t||t.running||pulsoClockStamp(t)!==f.dataset.stamp){toast('El reloj cambió. Revisa la sesión antes de guardar.');return}let elapsed=Math.max(1,Math.floor(num(t.elapsed))),extra=Math.max(0,Math.round(num(data.get('extra'))*60));if(extra>elapsed){toast('El tiempo extra no puede superar al total.');return}let useful=elapsed-extra,startTime=String(data.get('startTime')||'');let task=t.taskId?dayTasks(t.date).find(x=>x.id===t.taskId):null;const previous=task?.actualStart;if(task&&startTime)task.actualStart=startTime;db.sessions.push({id:aid(),date:t.date,taskId:t.taskId,stepId:t.stepId||null,area:t.area,objective:t.objective,title:t.title,seconds:useful,nonProductiveSeconds:extra,startTime,note:'',kind,createdAt:new Date().toISOString()});db[kind]=null;save();if(!storageOK){db[kind]=t;db.sessions.pop();if(task)task.actualStart=previous;toast('No se pudo guardar. Tu sesión sigue pausada.');return}closeModal();render();publishPulsoStateV2();toast('Cronómetro guardado')}
+if(f.getAttribute('id')==='timer-end-form'){const kind=f.dataset.clock==='stopwatch'?'stopwatch':'timer';let t=db[kind];if(!t||t.running||pulsoClockStamp(t)!==f.dataset.stamp){toast('El reloj cambió. Revisa la sesión antes de guardar.');return}let elapsed=Math.max(1,Math.floor(num(t.elapsed))),extra=reviewSeconds(data.get('extra'));if(!Number.isFinite(extra)||extra>elapsed){toast('El tiempo extra no puede superar al total.');return}let useful=elapsed-extra,startTime=String(data.get('startTime')||'');let task=t.taskId?dayTasks(t.date).find(x=>x.id===t.taskId):null;const previous=task?.actualStart;if(task&&startTime)task.actualStart=startTime;db.sessions.push({id:aid(),date:t.date,taskId:t.taskId,stepId:t.stepId||null,area:t.area,objective:t.objective,title:t.title,seconds:useful,nonProductiveSeconds:extra,startTime,note:'',kind,createdAt:new Date().toISOString()});db[kind]=null;save();if(!storageOK){db[kind]=t;db.sessions.pop();if(task)task.actualStart=previous;toast('No se pudo guardar. Tu sesión sigue pausada.');return}closeModal();render();publishPulsoStateV2();toast('Cronómetro guardado')}
 });
 
 document.addEventListener('click',e=>{
@@ -2800,7 +2836,7 @@ document.addEventListener('pointerup',e=>{
 setTimeout(publishPulsoMiniState,500);
 
 // Refresh timer and clock without rerendering editable views.
-setInterval(()=>{let t=document.getElementById('timer-time');if(t&&db.timer)t.textContent=clockFmt(timerElapsed());let remaining=document.getElementById('timer-remaining');if(remaining&&db.timer){remaining.textContent='Restan '+miniTimeText(miniTimerRemaining());}let g=document.getElementById('pulso-stopwatch-time');if(g&&db.stopwatch)g.textContent=clockFmt(generalStopwatchElapsed());updateMobileClocks();checkMiniTimerAlert();tickStepClock();paintPulsoFloatingWindow();let c=document.getElementById('live-clock');if(c)c.textContent=new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())},1000);
+setInterval(()=>{let t=document.getElementById('timer-time');if(t&&db.timer)t.textContent=clockFmt(timerElapsed());let remaining=document.getElementById('timer-remaining');if(remaining&&db.timer){remaining.textContent='Restan '+miniTimeText(miniTimerRemaining());}let g=document.getElementById('pulso-stopwatch-time');if(g&&db.stopwatch)g.textContent=clockFmt(generalStopwatchElapsed());paintActiveSessions();updateMobileClocks();checkMiniTimerAlert();tickStepClock();paintPulsoFloatingWindow();let c=document.getElementById('live-clock');if(c)c.textContent=new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())},1000);
 
 function taskCategory(t){
  if(t?.category==='movement'||t?.category==='office')return t.category;
@@ -2888,7 +2924,33 @@ function renderCompactPlan(){
  });
  return '<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><label><input type="checkbox" id="compact-hide-done" '+(hide?'checked':'')+'> Ocultar completadas</label><button type="button" class="btn small" data-alarm-open>'+ic('bell',16)+' Alarmas</button><button type="button" class="btn small" data-plan-warning data-alarm-warning hidden>Activar sonido</button><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn small" data-action="newSuperTask">＋ Supertarea</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>' +renderAgendaJump()+'<div class="pulso-zen-groups agenda-timeline">'+sections.join('')+'</div>';
 }
+function showBusyTimer(){
+ paintActiveSessions();
+ toast('En curso · '+(db.timer.title||'Sesión libre')+'. Revisa el reloj de arriba.');
+}
+function paintActiveSessions(){
+ const host=document.getElementById('active-sessions');
+ const kinds=['timer','stopwatch'].filter(k=>db[k]&&ui.page!=='relojes');
+ const key=JSON.stringify(kinds.map(k=>[k,db[k].title,db[k].date,db[k].running]));
+ if(host.dataset.key!==key){
+  host.dataset.key=key;host.hidden=!kinds.length;
+  host.innerHTML=kinds.map(k=>{
+   const t=db[k],title=k==='timer'?t.title||'Sesión libre':'Cronómetro general';
+   const button=(a,label)=>'<button type="button" class="btn small" data-clock-action="'+a+'-'+k+'">'+label+'</button>';
+   return '<section><strong>'+E(title)+'<small>'+(t.running?'En marcha':'En pausa')+(t.date&&t.date!==nowDate()?' · '+E(t.date):'')+'</small></strong><time id="active-'+k+'"></time><nav>'+button(t.running?'pause':'resume',t.running?'Pausar':'Reanudar')+button('save','Revisar')+button('discard','Descartar')+'</nav></section>';
+  }).join('');
+ }
+ for(const k of kinds){
+  const countdown=k==='timer'&&db.timer.goalSeconds>0&&db.timer.displayMode!=='stopwatch';
+  const remaining=countdown?miniTimerRemaining():0;
+  const label=remaining?'Quedan '+clockFmt(remaining):(countdown?'Vencido · ':'')+clockFmt(k==='timer'?timerElapsed():generalStopwatchElapsed());
+  const time=document.getElementById('active-'+k);
+  if(time.textContent!==label)time.textContent=label;
+ }
+}
+new ResizeObserver(([entry])=>document.documentElement.style.setProperty('--sessions-height',entry.target.offsetHeight+'px')).observe(document.getElementById('active-sessions'));
 updateTimerDock=function(){
+ paintActiveSessions();
  paintStepClocks();
  const el=document.getElementById('timer-dock');
  if(el){el.classList.remove('visible','pulso-floating-suite','pulso-mini-dock','mini-collapsed');el.innerHTML='';}
@@ -3257,9 +3319,29 @@ function refreshAlarms(){
  else if(!alarmRules.length&&!timerRingKey&&planLabel)stopPlanSound();
  paintAlarmStatus();
 }
-window.PulsoAlarmsAndroid=(exact,alerts,ringing,token)=>{
+function phoneControls(){
+ if(typeof nativeAlarm?.floating!=='boolean')return;
+ const body=document.getElementById('ecosistema-cloud-body');
+ if(!body)return;
+ let button=body.parentNode.querySelector('[data-phone="overlay"]');
+ if(!button){
+  button=document.createElement('button');button.type='button';button.dataset.phone='overlay';
+  button.style.marginBottom='12px';body.before(button);
+ }
+ const label='Relojes flotantes · '+(nativeAlarm.floating?'Desactivar':'Activar');
+ if(button.textContent!==label)button.textContent=label;
+}
+new MutationObserver(phoneControls).observe(document.body,{childList:true});
+document.addEventListener('click',event=>{
+ const action=event.target.closest('[data-phone]')?.dataset.phone;
+ if(!event.isTrusted||!['update-app','update-help','overlay'].includes(action)||typeof nativeAlarm?.floating!=='boolean')return;
+ alarmNativeSend(action);
+ if(action==='overlay')document.querySelector('.ecs-backdrop .ecs-close')?.click();
+});
+window.PulsoAlarmsAndroid=(exact,alerts,ringing,token,floating)=>{
  const changed=!nativeAlarm||nativeAlarm.token!==token||nativeAlarm.exact!==exact||nativeAlarm.alerts!==alerts;
- nativeAlarm={exact,alerts,token};
+ nativeAlarm={exact,alerts,token,floating};
+ if(typeof floating==='boolean'){document.documentElement.classList.add('pulso-phone');phoneControls();}
  if(changed){lastSent=null;stopPlanSound();refreshAlarms();}
  showPlanSound(alarmAccess()?ringing:'');
 };
