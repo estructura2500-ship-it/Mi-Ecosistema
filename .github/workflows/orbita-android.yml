@@ -1,0 +1,29 @@
+name: ÓRBITA Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, orbita-2-android]
+    paths:
+      - 'orbita-android/**'
+      - 'ecosistema-personal/apps/orbita/focus.js'
+      - '.github/workflows/orbita-android.yml'
+permissions:
+  contents: read
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sdkmanager "build-tools;35.0.0" "platforms;android-35"
+      - run: bash orbita-android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbita-Android
+          path: orbita-android/build/Orbita-2.0.apk
+          if-no-files-found: error
