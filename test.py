@@ -19,6 +19,13 @@ with sync_playwright() as w:
  setup(p)
  p.goto(root)
  shot(p,'empty')
+ older=dict(items=[dict(item(4,"https://example.net"),category="general",tags=["Fintas"])],categories=[dict(id="general",name="General")])
+ p.evaluate("data=>localStorage.setItem('orbita-mobile-v1',JSON.stringify(data))",older)
+ p.reload()
+ p.wait_for_selector(".link-card")
+ assert p.inner_text('.chip-label')=='General'
+ assert p.inner_text('.tag-pill')=='#Fintas'
+ print("migration OK")
  p.evaluate("data=>localStorage.setItem('orbita-data-v1',JSON.stringify(data))",old)
  p.reload()
  p.click('[data-action=feed]')
