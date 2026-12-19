@@ -1,0 +1,16 @@
+name: Probar enlaces de redes
+on:
+  push:
+    branches: [orbita-enlaces-test]
+permissions:
+  contents: read
+jobs:
+  enlaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: pip install playwright
+      - run: python -m playwright install chromium
+      - run: python -m http.server 8091 --directory ecosistema-personal/apps/orbita > /tmp/servidor.log 2>&1 & python -u links-test.py
