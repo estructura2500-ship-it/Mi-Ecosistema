@@ -334,7 +334,7 @@ public class ClockService extends Service{
    micro.setContentDescription(ringing?"Detener alarma":time+" · Toca para ver controles o arrastra para mover");
   }
   if(t!=null){timerValue.setText(fmt(Math.max(0,t.optLong("goalSeconds")-elapsed(t))));timerTitle.setText(t.optString("title"));showMode(pauseTimer,timerMode,false,t.optBoolean("running"));}
-  if(w!=null){watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
+  if(w!=null){watchTitle.setText(w.optString("title","Cronómetro general"));watchValue.setText(fmt(elapsed(w)));showMode(pauseWatch,watchMode,true,w.optBoolean("running"));}
   MainActivity activeActivity=MainActivity.current.get();boolean pending=activeActivity!=null&&activeActivity.clockCommandPending;
   status.setText(pending?"Aplicando cambio…":SystemClock.elapsedRealtime()-MainActivity.clockFeedbackAt<8000&&!MainActivity.clockFeedback.isEmpty()?MainActivity.clockFeedback:!fresh()?"Sin enlace · abre PULSO":"");status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
   JSONObject task=activeTask(t);

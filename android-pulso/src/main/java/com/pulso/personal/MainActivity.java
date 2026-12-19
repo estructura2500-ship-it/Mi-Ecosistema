@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
   updates=new UpdateManager(this);
-  web.loadUrl(URL+"?view=plan&controls=4");handler.post(poll);
+  web.loadUrl(URL+"?view=plan&controls=5");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
   if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())&&!clockCommandPending){
    alarmStatus();installListener();
    web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;paintAppearance();stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());
-    if(overlayRequestUntil>stateAt&&resumed&&ready&&trusted(web.getUrl())&&state.optJSONObject("timer")!=null){
+    if(overlayRequestUntil>stateAt&&resumed&&ready&&trusted(web.getUrl())&&(state.optJSONObject("timer")!=null||state.optJSONObject("stopwatch")!=null)){
      overlayRequestUntil=0;
      if(!ClockService.running&&!requestedOverlay&&!state.optBoolean("locked",false))overlay();
     }
