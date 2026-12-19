@@ -1,4 +1,5 @@
 export function imageURL(value,base){
+  if(!String(value||'').trim())return '';
   try{
     const url=new URL(String(value||'').trim(),base);
     return /^https?:$/.test(url.protocol) && !url.username && !url.password && url.href.length<8000 ? url.href : '';

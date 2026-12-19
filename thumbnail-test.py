@@ -19,7 +19,7 @@ with sync_playwright() as w:
  p.click('[data-action=edit]')
  p.fill('[name=cover]','https://example.org/custom.jpg')
  p.click('#edit-form button[type=submit]')
- p.wait_for_selector('#modal-root:empty')
+ p.wait_for_selector('#modal-root:empty',state='attached')
  assert p.evaluate('JSON.parse(localStorage.getItem("orbita-data-v1")).items[0].previewUrl')=='https://example.org/custom.jpg'
  p.evaluate('''()=>{const d=JSON.parse(localStorage.getItem('orbita-data-v1'));d.items.push({...d.items[0],id:'old',url:'https://example.org/old',previewUrl:''});localStorage.setItem('orbita-data-v1',JSON.stringify(d))}''')
  p.reload()
