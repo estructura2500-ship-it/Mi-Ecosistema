@@ -252,7 +252,7 @@
     const tagArea=$('#tag-filters'), tags=tagsEverywhere();
     tagArea.innerHTML=tags.length?`<span class="tag-strip-label">ETIQUETAS</span><button type="button" class="tag-filter ${activeTag?'':'selected'}" data-action="tag-filter" data-tag="">Todas</button>${tags.map(tag=>`<button type="button" class="tag-filter ${tag.toLocaleLowerCase('es')===activeTag.toLocaleLowerCase('es')?'selected':''}" data-action="tag-filter" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}`:'';
     if(!list.length){cards.innerHTML=`<div class="empty" style="grid-column:1/-1"><div class="symbol">🌌</div><h3>${state.items.length?'No hay enlaces que coincidan':'Tu universo empieza aquí'}</h3><p>${state.items.length?'Prueba con otra búsqueda o categoría.':'Añade un enlace o importa tu respaldo JSON desde Configuración.'}</p><button type="button" class="btn primary" data-action="add">＋ Agregar mi primer enlace</button></div>`;return;}
-    cards.innerHTML=list.map(x=>{const c=catById(x.category);const expanded=openNotes.has(x.id);const related=x.related.map((l,i)=>`<a href="#" data-action="related" data-id="${esc(x.id)}" data-idx="${i}" title="${esc(l.url)}">↗ ${esc(l.name)}</a>`).join('');const preview=x.previewUrl?`<div class="link-preview" ${identify(x.url)?`data-action="play" data-id="${esc(x.id)}"`:""}><img src="${esc(x.previewUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="preview-badge ${esc(x.previewKind||'web')}">${x.previewKind==='youtube'?'YouTube':x.previewKind==='tiktok'?'TikTok':'Vista previa'}</span></div>`:'';const avatar=(x.favicon||c.iconType==='domain')?`<span class="site-avatar logo"><img src="${esc(x.favicon||faviconForUrl(c.iconValue))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`:`<span class="site-avatar">${esc(c.emoji)}</span>`;const chipIcon=categoryBadgeMarkup(c);return `<article class="link-card" data-item="${esc(x.id)}">${preview}${playButton(x)}<div class="card-top">${avatar}<div class="card-details"><a href="#" data-action="open" data-id="${esc(x.id)}" title="${esc(x.title)}">${esc(x.title)}</a><span class="domain" title="${esc(x.url)}">${esc(hostname(x.url))}</span></div><span class="card-grip" draggable="true" data-drag-item="${esc(x.id)}" title="Arrastrar para ordenar o mover de categoría" aria-label="Arrastrar página">⠿</span><button type="button" class="star ${x.favorite?'active':''}" aria-label="${x.favorite?'Quitar favorito':'Agregar a favoritos'}" title="Favorito" data-action="star" data-id="${esc(x.id)}">${x.favorite?'★':'☆'}</button></div><div class="card-meta"><button type="button" class="chip chip-action" data-action="move-category" data-id="${esc(x.id)}" title="Cambiar de categoría">${chipIcon} <span class="chip-label">${esc(c.name)}</span> <span aria-hidden="true">⌄</span></button><span class="card-date">${prettyDate(x.createdAt)}</span></div><div class="card-tags">${tagList(x.tags).map(tag=>`<button type="button" class="tag-pill" data-action="tag-filter" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}</div><div class="card-actions"><button class="subtle-btn" type="button" data-action="open" data-id="${esc(x.id)}">↗ Abrir</button>${view==='sidebar'?`<button class="subtle-btn" type="button" data-action="side-view" data-id="${esc(x.id)}">▣ Ver aquí</button>`:''}<button class="subtle-btn" type="button" data-action="notes" data-id="${esc(x.id)}">☷ Notas ${x.notes||x.related.length?'●':''}</button><button class="subtle-btn" type="button" data-action="edit" data-id="${esc(x.id)}">✎ Editar</button>${state.settings.sort==='manual'?`<button class="subtle-btn move-arrow" type="button" data-action="move-up" data-id="${esc(x.id)}" title="Subir enlace">↑</button><button class="subtle-btn move-arrow" type="button" data-action="move-down" data-id="${esc(x.id)}" title="Bajar enlace">↓</button>`:''}<button class="subtle-btn" type="button" data-action="delete" data-id="${esc(x.id)}" title="Eliminar enlace">×</button></div><div class="card-notes ${expanded?'open':''}"><div class="note-body">${esc(x.notes||'Sin notas todavía. Puedes añadirlas desde Editar.')}</div>${related?`<div class="related">${related}</div>`:''}</div></article>`}).join('');
+    cards.innerHTML=list.map(x=>{const c=catById(x.category);const expanded=openNotes.has(x.id);const related=x.related.map((l,i)=>`<a href="#" data-action="related" data-id="${esc(x.id)}" data-idx="${i}" title="${esc(l.url)}">↗ ${esc(l.name)}</a>`).join('');const preview=x.previewUrl?`<div class="link-preview" ${identify(x.url)?`data-action="play" data-id="${esc(x.id)}"`:""}><img src="${esc(x.previewUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="preview-badge ${esc(x.previewKind||'web')}">${x.previewKind==='youtube'?'YouTube':x.previewKind==='tiktok'?'TikTok':'Vista previa'}</span></div>`:'';const avatar=(x.favicon||c.iconType==='domain')?`<span class="site-avatar logo"><img src="${esc(x.favicon||faviconForUrl(c.iconValue))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`:`<span class="site-avatar">${esc(c.emoji)}</span>`;const chipIcon=categoryBadgeMarkup(c);return `<article class="link-card" data-item="${esc(x.id)}">${preview}${playButton(x)}<div class="card-top">${avatar}<div class="card-details"><a href="#" data-action="open" data-id="${esc(x.id)}" title="${esc(x.title)}">${esc(x.title)}</a><span class="domain" title="${esc(x.url)}">${esc(hostname(x.url))}</span></div><span class="card-grip" draggable="true" data-drag-item="${esc(x.id)}" title="Arrastrar para ordenar o mover de categoría" aria-label="Arrastrar página">⠿</span><button type="button" class="star ${x.favorite?'active':''}" aria-label="${x.favorite?'Quitar favorito':'Agregar a favoritos'}" title="Favorito" data-action="star" data-id="${esc(x.id)}">${x.favorite?'★':'☆'}</button></div><div class="card-meta"><button type="button" class="chip chip-action" data-action="move-category" data-id="${esc(x.id)}" title="Cambiar de categoría">${chipIcon} <span class="chip-label">${esc(c.name)}</span> <span aria-hidden="true">⌄</span></button><span class="card-date">${prettyDate(x.createdAt)}</span></div><div class="card-tags">${tagList(x.tags).map(tag=>`<button type="button" class="tag-pill" data-action="tag-filter" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}</div><div class="card-actions"><button class="subtle-btn" type="button" data-action="open" data-id="${esc(x.id)}">↗ Abrir</button>${identify(x.url)&&prefs.mode!=='Blindado'?`<button class="subtle-btn" type="button" data-action="brave-private" data-id="${esc(x.id)}" title="Abrir en una pestaña privada de Brave">◉ Brave privado</button>`:'' }${view==='sidebar'?`<button class="subtle-btn" type="button" data-action="side-view" data-id="${esc(x.id)}">▣ Ver aquí</button>`:''}<button class="subtle-btn" type="button" data-action="notes" data-id="${esc(x.id)}">☷ Notas ${x.notes||x.related.length?'●':''}</button><button class="subtle-btn" type="button" data-action="edit" data-id="${esc(x.id)}">✎ Editar</button>${state.settings.sort==='manual'?`<button class="subtle-btn move-arrow" type="button" data-action="move-up" data-id="${esc(x.id)}" title="Subir enlace">↑</button><button class="subtle-btn move-arrow" type="button" data-action="move-down" data-id="${esc(x.id)}" title="Bajar enlace">↓</button>`:''}<button class="subtle-btn" type="button" data-action="delete" data-id="${esc(x.id)}" title="Eliminar enlace">×</button></div><div class="card-notes ${expanded?'open':''}"><div class="note-body">${esc(x.notes||'Sin notas todavía. Puedes añadirlas desde Editar.')}</div>${related?`<div class="related">${related}</div>`:''}</div></article>`}).join('');
   }
   function modalHTML(html){$('#modal-root').innerHTML=`<div class="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="Edición">${html}</div></div>`;modal=$('.modal-overlay');modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});const first=$('.modal input,.modal textarea');first?.focus();}
   function closeModal(){modal=null;$('#modal-root').innerHTML=''}
@@ -508,6 +508,7 @@
       case 'cloud':await cloudPanel();break;
       case 'feed':case 'protection':feedPanel();break;
       case 'videos':videosOnly=!videosOnly;render();break;
+      case 'brave-private':if(item())await bravePrivate(item().url);break;
       case 'play':case 'open':
         if(item() && identify(item().url))begin([item()]);
         else if(item())await openUrl(item().url);
@@ -986,7 +987,7 @@
     const p=player;
     measure(p.v.type,'total');
     $('#cinema').innerHTML='<div class="viewer"><header><button data-vid="end" aria-label="Cerrar visor">×</button><strong>'+esc(prefs.purpose||p.v.type)+'</strong><span>'+(session.index+1)+' / '+session.list.length+'</span><time id="remaining"></time></header>'+
-      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+(item._incoming?btn('Guardar en ÓRBITA','saveincoming'): '')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('•••','tools')+'</div>'+
+      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+(item._incoming?btn('Guardar en ÓRBITA','saveincoming'): '')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+ (prefs.mode!=='Blindado'?btn('◉ Brave privado','private'):'')+btn('•••','tools')+'</div>'+
       '<div class="tools" '+(prefs.sort==='Entrenamiento'?'':'hidden')+'>'+btn('−5 s','back')+btn('A · Inicio','a')+btn('B · Fin','b')+btn('Quitar bucle','clear')+btn('Pantalla completa','full')+btn('Flotante','pip')+btn('Otro método','fallback')+(prefs.mode!=='Blindado'?btn('Abrir original','original'):'')+'<small id="message"></small></div></div>';
     const star=$('[data-vid="fav"]');star.textContent=item.favorite?'★':'☆';
     $('#cinema').onclick=async e=>{
@@ -999,6 +1000,7 @@
       if(action==='tools'){$('.tools').hidden=!$('.tools').hidden;return}
       if(action==='retry'){item.watch.method='';detach();showVideo();return}
       if(action==='fallback')return fallback();
+      if(action==='private')return bravePrivate(item.url);
       if(action==='original')return original(item.url);
       if(action==='fav'){
         await saveIncoming(item);
@@ -1027,6 +1029,24 @@
     if(p.v.type==='Directo')return directPlayer();
     if(!p.v.key || !frameHosts[p.v.type] || (item.watch.method==='Solo video' && (isExtension||androidApp)))return fallback();
     embed();
+  }
+  async function bravePrivate(raw){
+    if(prefs.mode==='Blindado')return toast('Navegación bloqueada en modo Blindado.',true);
+    const url=webUrl(raw);
+    if(!url||!identify(url))return toast('No es un enlace de video válido.',true);
+    if(session)end(false);
+    // Never send an external video to a normal browser tab as a privacy fallback.
+    modalHTML('<div class="modal-head"><div><h2>Brave privado</h2><p class="lead">Abre el video sin enviarlo a una pestaña normal.</p></div><button type="button" class="icon-btn" data-action="modal-close" aria-label="Cerrar">×</button></div><label class="field"><span>Enlace del video</span><input id="private-video-url" readonly value="'+esc(url)+'"></label><ol><li>Copia el enlace.</li><li>En Android, mantén pulsado el icono de Brave y elige Nueva pestaña privada; o abre Brave y selecciónala en su menú.</li><li>Pega el enlace en la barra de direcciones de esa pestaña y pulsa Ir.</li></ol><p class="lead" id="private-copy-status" role="status">Brave no permite garantizar la apertura privada automática desde Órbita.</p><div class="modal-foot"><button class="btn" data-action="modal-close">Cerrar</button><button type="button" class="btn primary" id="private-copy">Copiar enlace</button></div>');
+    const input=$('#private-video-url'),status=$('#private-copy-status');
+    const copy=async()=>{
+      let copied=false;
+      try{await navigator.clipboard.writeText(url);copied=true}catch{}
+      if(!copied){try{input.focus();input.select();input.setSelectionRange(0,input.value.length);copied=document.execCommand('copy')}catch{}}
+      if(status.isConnected)status.textContent=copied?'Enlace copiado. Abre una pestaña privada de Brave y pégalo allí.':'Selecciona el enlace y usa Copiar en el menú del teléfono.';
+    };
+    $('#private-copy').addEventListener('click',copy);
+    input.addEventListener('click',()=>input.select());
+    await copy();
   }
   function original(url){
     if(prefs.mode==='Blindado')return toast('Navegación bloqueada en modo Blindado.',true);
@@ -1105,7 +1125,7 @@
   });
   function protect(message){
     detach();
-    $('#stage').innerHTML='<div class="protect"><strong>Vista protegida</strong><p>'+esc(message)+'</p>'+btn('Reintentar','retry')+btn('Siguiente →','next',true)+(prefs.mode==='Blindado'?'':btn('Abrir original','original'))+'</div>';
+    $('#stage').innerHTML='<div class="protect"><strong>Vista protegida</strong><p>'+esc(message)+'</p>'+btn('Reintentar','retry')+btn('Siguiente →','next',true)+(prefs.mode==='Blindado'?'':btn('Abrir original','original')+btn('◉ Brave privado','private'))+'</div>';
   }
   async function fallback(){
     const p=player;
