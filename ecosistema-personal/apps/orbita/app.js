@@ -252,7 +252,7 @@
     const tagArea=$('#tag-filters'), tags=tagsEverywhere();
     tagArea.innerHTML=tags.length?`<span class="tag-strip-label">ETIQUETAS</span><button type="button" class="tag-filter ${activeTag?'':'selected'}" data-action="tag-filter" data-tag="">Todas</button>${tags.map(tag=>`<button type="button" class="tag-filter ${tag.toLocaleLowerCase('es')===activeTag.toLocaleLowerCase('es')?'selected':''}" data-action="tag-filter" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}`:'';
     if(!list.length){cards.innerHTML=`<div class="empty" style="grid-column:1/-1"><div class="symbol">🌌</div><h3>${state.items.length?'No hay enlaces que coincidan':'Tu universo empieza aquí'}</h3><p>${state.items.length?'Prueba con otra búsqueda o categoría.':'Añade un enlace o importa tu respaldo JSON desde Configuración.'}</p><button type="button" class="btn primary" data-action="add">＋ Agregar mi primer enlace</button></div>`;return;}
-    cards.innerHTML=list.map(x=>{const c=catById(x.category);const expanded=openNotes.has(x.id);const related=x.related.map((l,i)=>`<a href="#" data-action="related" data-id="${esc(x.id)}" data-idx="${i}" title="${esc(l.url)}">↗ ${esc(l.name)}</a>`).join('');const preview=x.previewUrl?`<div class="link-preview" ${identify(x.url)?`data-action="play" data-id="${esc(x.id)}"`:""}><img src="${esc(x.previewUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="preview-badge ${esc(x.previewKind||'web')}">${x.previewKind==='youtube'?'YouTube':x.previewKind==='tiktok'?'TikTok':'Vista previa'}</span></div>`:'';const avatar=(x.favicon||c.iconType==='domain')?`<span class="site-avatar logo"><img src="${esc(x.favicon||faviconForUrl(c.iconValue))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`:`<span class="site-avatar">${esc(c.emoji)}</span>`;const chipIcon=categoryBadgeMarkup(c);return `<article class="link-card" data-item="${esc(x.id)}">${preview}${playButton(x)}<div class="card-top">${avatar}<div class="card-details"><a href="#" data-action="open" data-id="${esc(x.id)}" title="${esc(x.title)}">${esc(x.title)}</a><span class="domain" title="${esc(x.url)}">${esc(hostname(x.url))}</span></div><span class="card-grip" draggable="true" data-drag-item="${esc(x.id)}" title="Arrastrar para ordenar o mover de categoría" aria-label="Arrastrar página">⠿</span><button type="button" class="star ${x.favorite?'active':''}" aria-label="${x.favorite?'Quitar favorito':'Agregar a favoritos'}" title="Favorito" data-action="star" data-id="${esc(x.id)}">${x.favorite?'★':'☆'}</button></div><div class="card-meta"><button type="button" class="chip chip-action" data-action="move-category" data-id="${esc(x.id)}" title="Cambiar de categoría">${chipIcon} <span class="chip-label">${esc(c.name)}</span> <span aria-hidden="true">⌄</span></button><span class="card-date">${prettyDate(x.createdAt)}</span></div><div class="card-tags">${tagList(x.tags).map(tag=>`<button type="button" class="tag-pill" data-action="tag-filter" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}</div><div class="card-actions"><button class="subtle-btn" type="button" data-action="open" data-id="${esc(x.id)}">↗ Abrir</button>${identify(x.url)&&prefs.mode!=='Blindado'?`<button class="subtle-btn" type="button" data-action="brave-private" data-id="${esc(x.id)}" title="Abrir en una pestaña privada de Brave">◉ Brave privado</button>`:'' }${view==='sidebar'?`<button class="subtle-btn" type="button" data-action="side-view" data-id="${esc(x.id)}">▣ Ver aquí</button>`:''}<button class="subtle-btn" type="button" data-action="notes" data-id="${esc(x.id)}">☷ Notas ${x.notes||x.related.length?'●':''}</button><button class="subtle-btn" type="button" data-action="edit" data-id="${esc(x.id)}">✎ Editar</button>${state.settings.sort==='manual'?`<button class="subtle-btn move-arrow" type="button" data-action="move-up" data-id="${esc(x.id)}" title="Subir enlace">↑</button><button class="subtle-btn move-arrow" type="button" data-action="move-down" data-id="${esc(x.id)}" title="Bajar enlace">↓</button>`:''}<button class="subtle-btn" type="button" data-action="delete" data-id="${esc(x.id)}" title="Eliminar enlace">×</button></div><div class="card-notes ${expanded?'open':''}"><div class="note-body">${esc(x.notes||'Sin notas todavía. Puedes añadirlas desde Editar.')}</div>${related?`<div class="related">${related}</div>`:''}</div></article>`}).join('');
+    cards.innerHTML=list.map(x=>{const c=catById(x.category);const expanded=openNotes.has(x.id);const related=x.related.map((l,i)=>`<a href="#" data-action="related" data-id="${esc(x.id)}" data-idx="${i}" title="${esc(l.url)}">↗ ${esc(l.name)}</a>`).join('');const preview=x.previewUrl?`<div class="link-preview" ${identify(x.url)?`data-action="play" data-id="${esc(x.id)}"`:""}><img src="${esc(x.previewUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="preview-badge ${esc(x.previewKind||'web')}">${x.previewKind==='youtube'?'YouTube':x.previewKind==='tiktok'?'TikTok':'Vista previa'}</span></div>`:'';const avatar=(x.favicon||c.iconType==='domain')?`<span class="site-avatar logo"><img src="${esc(x.favicon||faviconForUrl(c.iconValue))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`:`<span class="site-avatar">${esc(c.emoji)}</span>`;const chipIcon=categoryBadgeMarkup(c);return `<article class="link-card" data-item="${esc(x.id)}">${preview}${playButton(x)}<div class="card-top">${avatar}<div class="card-details"><a href="#" data-action="open" data-id="${esc(x.id)}" title="${esc(x.title)}">${esc(x.title)}</a><span class="domain" title="${esc(x.url)}">${esc(hostname(x.url))}</span></div><span class="card-grip" draggable="true" data-drag-item="${esc(x.id)}" title="Arrastrar para ordenar o mover de categoría" aria-label="Arrastrar página">⠿</span><button type="button" class="star ${x.favorite?'active':''}" aria-label="${x.favorite?'Quitar favorito':'Agregar a favoritos'}" title="Favorito" data-action="star" data-id="${esc(x.id)}">${x.favorite?'★':'☆'}</button></div><div class="card-meta"><button type="button" class="chip chip-action" data-action="move-category" data-id="${esc(x.id)}" title="Cambiar de categoría">${chipIcon} <span class="chip-label">${esc(c.name)}</span> <span aria-hidden="true">⌄</span></button><span class="card-date">${prettyDate(x.createdAt)}</span></div><div class="card-tags">${tagList(x.tags).map(tag=>`<button type="button" class="tag-pill" data-action="tag-filter" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}</div><div class="card-actions"><button class="subtle-btn" type="button" data-action="open" data-id="${esc(x.id)}">↗ Abrir</button>${identify(x.url)?`<button class="subtle-btn" type="button" data-action="video-clock" data-id="${esc(x.id)}" title="Cronometrar este video">◷ Tiempo</button>`:''}${identify(x.url)&&prefs.mode!=='Blindado'?`<button class="subtle-btn" type="button" data-action="brave-private" data-id="${esc(x.id)}" title="Abrir en una pestaña privada de Brave">◉ Brave privado</button>`:'' }${view==='sidebar'?`<button class="subtle-btn" type="button" data-action="side-view" data-id="${esc(x.id)}">▣ Ver aquí</button>`:''}<button class="subtle-btn" type="button" data-action="notes" data-id="${esc(x.id)}">☷ Notas ${x.notes||x.related.length?'●':''}</button><button class="subtle-btn" type="button" data-action="edit" data-id="${esc(x.id)}">✎ Editar</button>${state.settings.sort==='manual'?`<button class="subtle-btn move-arrow" type="button" data-action="move-up" data-id="${esc(x.id)}" title="Subir enlace">↑</button><button class="subtle-btn move-arrow" type="button" data-action="move-down" data-id="${esc(x.id)}" title="Bajar enlace">↓</button>`:''}<button class="subtle-btn" type="button" data-action="delete" data-id="${esc(x.id)}" title="Eliminar enlace">×</button></div><div class="card-notes ${expanded?'open':''}"><div class="note-body">${esc(x.notes||'Sin notas todavía. Puedes añadirlas desde Editar.')}</div>${related?`<div class="related">${related}</div>`:''}</div></article>`}).join('');
   }
   function modalHTML(html){$('#modal-root').innerHTML=`<div class="modal-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="Edición">${html}</div></div>`;modal=$('.modal-overlay');modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});const first=$('.modal input,.modal textarea');first?.focus();}
   function closeModal(){modal=null;$('#modal-root').innerHTML=''}
@@ -508,6 +508,7 @@
       case 'cloud':await cloudPanel();break;
       case 'feed':case 'protection':feedPanel();break;
       case 'videos':videosOnly=!videosOnly;render();break;
+      case 'video-clock':if(item())showVideoClock(item());break;
       case 'brave-private':if(item())await bravePrivate(item().url);break;
       case 'play':case 'open':
         if(item() && identify(item().url))begin([item()]);
@@ -939,6 +940,7 @@
   }
   function end(summary=true){
     if(!session)return;
+    if(videoClock?.running && videoClock.mode==='auto')pauseVideoClock();
     saveProgress();detach();clearInterval(session.timer);
     const {seconds,name}=session;
     session=player=null;$('#cinema')?.remove();$('#root').inert=false;
@@ -983,11 +985,12 @@
   }
   function showVideo(){
     const item=session.list[session.index];
+    if(videoClock?.running && videoClock.key!==canonical(item.url))pauseVideoClock();
     player={item,v:identify(item.url),pos:item.watch.pos,signal:0,saved:Date.now(),a:0,b:0,method:'Interno'};
     const p=player;
     measure(p.v.type,'total');
     $('#cinema').innerHTML='<div class="viewer"><header><button data-vid="end" aria-label="Cerrar visor">×</button><strong>'+esc(prefs.purpose||p.v.type)+'</strong><span>'+(session.index+1)+' / '+session.list.length+'</span><time id="remaining"></time></header>'+
-      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+(item._incoming?btn('Guardar en ÓRBITA','saveincoming'): '')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+ (prefs.mode!=='Blindado'?btn('◉ Brave privado','private'):'')+btn('•••','tools')+'</div>'+
+      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+(item._incoming?btn('Guardar en ÓRBITA','saveincoming'): '')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('◷ Tiempo','video-clock')+ (prefs.mode!=='Blindado'?btn('◉ Brave privado','private'):'')+btn('•••','tools')+'</div>'+
       '<div class="tools" '+(prefs.sort==='Entrenamiento'?'':'hidden')+'>'+btn('−5 s','back')+btn('A · Inicio','a')+btn('B · Fin','b')+btn('Quitar bucle','clear')+btn('Pantalla completa','full')+btn('Flotante','pip')+btn('Otro método','fallback')+(prefs.mode!=='Blindado'?btn('Abrir original','original'):'')+'<small id="message"></small></div></div>';
     const star=$('[data-vid="fav"]');star.textContent=item.favorite?'★':'☆';
     $('#cinema').onclick=async e=>{
@@ -1000,6 +1003,7 @@
       if(action==='tools'){$('.tools').hidden=!$('.tools').hidden;return}
       if(action==='retry'){item.watch.method='';detach();showVideo();return}
       if(action==='fallback')return fallback();
+      if(action==='video-clock')return showVideoClock(item);
       if(action==='private')return bravePrivate(item.url);
       if(action==='original')return original(item.url);
       if(action==='fav'){
@@ -1030,6 +1034,122 @@
     if(!p.v.key || !frameHosts[p.v.type] || (item.watch.method==='Solo video' && (isExtension||androidApp)))return fallback();
     embed();
   }
+
+  // Opt-in video clock. Only one video can be timed at once; draft is local.
+  const VIDEO_CLOCK_KEY='orbita.videoClock.v1', VIDEO_CLOCK_LIMIT=86400000;
+  let videoClock=null, videoClockPanel=null, videoClockLast=Date.now(), videoClockSaved=0;
+  const videoClockFormat=ms=>{
+    const sec=Math.floor(Math.max(0,ms)/1000);
+    return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+  };
+  function videoClockElapsed(c=videoClock,now=Date.now()){
+    if(!c)return 0;
+    return Math.max(0,Math.min(VIDEO_CLOCK_LIMIT,c.ms+(c.running&&c.mode==='manual'?Math.max(0,now-c.since):0)));
+  }
+  function saveVideoClock(){
+    try{if(videoClock)localStorage.setItem(VIDEO_CLOCK_KEY,JSON.stringify(videoClock));else localStorage.removeItem(VIDEO_CLOCK_KEY)}catch{}
+  }
+  function tickVideoClock(now=Date.now()){
+    const diff=Math.max(0,Math.min(1250,now-videoClockLast));
+    videoClockLast=now;
+    const c=videoClock;
+    if(!c?.running)return;
+    if(c.mode==='auto' && player && canonical(player.item.url)===c.key &&
+      player.playing && now-player.signal<2500){
+      c.ms=Math.min(VIDEO_CLOCK_LIMIT,c.ms+diff);
+    }
+    if(videoClockElapsed(c,now)>=VIDEO_CLOCK_LIMIT){
+      c.ms=VIDEO_CLOCK_LIMIT;c.running=false;c.since=0;saveVideoClock();
+    }
+    if(now-videoClockSaved>=5000){saveVideoClock();videoClockSaved=now}
+  }
+  function pauseVideoClock(){
+    if(!videoClock?.running)return;
+    tickVideoClock();
+    videoClock.ms=videoClockElapsed();
+    videoClock.running=false;videoClock.since=0;
+    saveVideoClock();paintVideoClock();
+  }
+  function toggleVideoClock(){
+    if(!videoClock)return;
+    if(videoClock.running)return pauseVideoClock();
+    if(videoClockElapsed()>=VIDEO_CLOCK_LIMIT)return;
+    // Auto needs the matching player; manual can measure outside Orbita.
+    if(videoClock.mode==='auto' && (!player||canonical(player.item.url)!==videoClock.key)){
+      videoClock.mode='manual';
+    }
+    videoClock.since=Date.now();videoClockLast=videoClock.since;videoClock.running=true;
+    saveVideoClock();paintVideoClock();
+  }
+  function showVideoClock(item){
+    if(!identify(item.url))return;
+    const key=canonical(item.url);
+    if(videoClock && videoClock.key!==key){
+      if(videoClockElapsed()>=1000 && !confirm('Hay tiempo pendiente de otro video. ¿Reemplazar ese cronómetro?'))return;
+      pauseVideoClock();videoClock=null;
+    }
+    if(!videoClock)videoClock={key,title:String(item.title||'Video').slice(0,300),ms:0,running:false,since:0,mode:player&&canonical(player.item.url)===key?'auto':'manual',visible:true};
+    videoClock.visible=true;saveVideoClock();paintVideoClock();
+  }
+  function paintVideoClock(){
+    if(!videoClockPanel)return;
+    const c=videoClock;
+    videoClockPanel.hidden=!c?.visible;
+    if(!c?.visible)return;
+    const elapsed=videoClockElapsed(), matching=player&&canonical(player.item.url)===c.key;
+    const detected=matching&&player.playing&&Date.now()-player.signal<2500;
+    videoClockPanel.querySelector('[data-clock-title]').textContent=c.title;
+    videoClockPanel.querySelector('[data-clock-time]').textContent=videoClockFormat(elapsed);
+    videoClockPanel.querySelector('[data-clock-state]').textContent=c.running?(c.mode==='manual'?'Contando tiempo manual':detected?'Reproducción detectada':'Esperando reproducción'):'En pausa';
+    videoClockPanel.querySelector('[data-clock-mode]').textContent=c.mode==='auto'?'Auto':'Manual';
+    videoClockPanel.querySelector('[data-clock-mode]').disabled=c.running;
+    videoClockPanel.querySelector('[data-clock-start]').textContent=c.running?'Pausar':elapsed?'Continuar':'Iniciar';
+    videoClockPanel.querySelector('[data-clock-pulso]').disabled=elapsed<1000;
+  }
+  function initVideoClock(){
+    try{
+      const c=JSON.parse(localStorage.getItem(VIDEO_CLOCK_KEY)||'null');
+      if(c&&typeof c.key==='string'&&typeof c.title==='string'&&Number.isFinite(c.ms)&&['auto','manual'].includes(c.mode)){
+        videoClock={...c,ms:Math.max(0,Math.min(VIDEO_CLOCK_LIMIT,c.ms)),visible:!!c.visible};
+        if(c.mode==='auto'||!Number.isFinite(c.since)||c.since<=0){videoClock.running=false;videoClock.since=0;}
+      }
+    }catch{}
+    const style=document.createElement('style');
+    style.textContent='#orbita-video-clock{position:fixed;z-index:2147483500;top:max(62px,env(safe-area-inset-top));right:12px;width:min(245px,calc(100vw - 24px));padding:9px 11px;background:#151428f5;border:1px solid #ffb36d66;border-radius:14px;color:#fff;box-shadow:0 8px 26px #0007;font-size:12px;line-height:1.3}#orbita-video-clock[hidden]{display:none}#orbita-video-clock .clock-top,#orbita-video-clock .clock-buttons{display:flex;align-items:center;gap:5px;flex-wrap:wrap}#orbita-video-clock .clock-top strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#orbita-video-clock [data-clock-time]{font:700 27px/1.25 system-ui;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#ffc385}#orbita-video-clock [data-clock-state]{color:#c8c5da;margin-bottom:5px}#orbita-video-clock button{font:inherit;color:#fff;background:#302d48;border:1px solid #ffffff26;padding:6px 8px;border-radius:8px;cursor:pointer;min-height:30px}#orbita-video-clock button:disabled{opacity:.45;cursor:default}#orbita-video-clock [data-clock-start]{background:#ffc385;color:#21182f}';
+    document.head.append(style);
+    videoClockPanel=document.createElement('aside');videoClockPanel.id='orbita-video-clock';videoClockPanel.setAttribute('aria-label','Cronómetro del video');
+    videoClockPanel.innerHTML='<div class="clock-top"><strong data-clock-title></strong><button type="button" data-clock-hide aria-label="Ocultar y pausar cronómetro">×</button></div><div data-clock-time>00:00:00</div><div data-clock-state></div><div class="clock-buttons"><button type="button" data-clock-start>Iniciar</button><button type="button" data-clock-mode title="Cambiar entre reproducción detectada y tiempo manual">Auto</button><button type="button" data-clock-reset title="Reiniciar">↺</button><button type="button" data-clock-pulso>PULSO</button><button type="button" data-clock-move title="Cambiar posición">⇄</button></div>';
+    document.body.append(videoClockPanel);
+    videoClockPanel.querySelector('[data-clock-start]').onclick=toggleVideoClock;
+    videoClockPanel.querySelector('[data-clock-mode]').onclick=()=>{
+      if(!videoClock||videoClock.running)return;
+      if(videoClock.mode==='manual'&&(!player||canonical(player.item.url)!==videoClock.key)){toast('Abre el video en Órbita para activar la detección automática.',true);return}
+      videoClock.mode=videoClock.mode==='auto'?'manual':'auto';saveVideoClock();paintVideoClock();
+    };
+    videoClockPanel.querySelector('[data-clock-reset]').onclick=()=>{
+      if(!videoClock||!confirm('¿Reiniciar el cronómetro de este video?'))return;
+      pauseVideoClock();videoClock.ms=0;saveVideoClock();paintVideoClock();
+    };
+    videoClockPanel.querySelector('[data-clock-hide]').onclick=()=>{
+      if(!videoClock)return;pauseVideoClock();videoClock.visible=false;saveVideoClock();paintVideoClock();
+    };
+    videoClockPanel.querySelector('[data-clock-move]').onclick=()=>{
+      const left=videoClockPanel.style.left==='12px';
+      videoClockPanel.style.left=left?'auto':'12px';videoClockPanel.style.right=left?'12px':'auto';
+    };
+    videoClockPanel.querySelector('[data-clock-pulso]').onclick=()=>{
+      if(!videoClock||videoClockElapsed()<1000)return;
+      pauseVideoClock();
+      const sec=Math.floor(videoClockElapsed()/1000);
+      const hash=new URLSearchParams({orbita:videoClock.title.slice(0,78),sec:String(sec),min:String(Math.max(1,Math.round(sec/60)))});
+      // PULSO opens a prefilled draft. Do not mark sent or clear until the user confirms there.
+      openUrl(portal+'pulso/index.html#'+hash);
+    };
+    setInterval(()=>{tickVideoClock();paintVideoClock()},500);
+    window.addEventListener('pagehide',()=>{if(videoClock?.mode==='auto')pauseVideoClock();else saveVideoClock()});
+    paintVideoClock();
+  }
+
   async function bravePrivate(raw){
     if(prefs.mode==='Blindado')return toast('Navegación bloqueada en modo Blindado.',true);
     const url=webUrl(raw);
@@ -1225,6 +1345,7 @@
     setInterval(()=>{if(!document.hidden)syncNow()},60000);
     window.addEventListener('focus',scheduleSync);window.addEventListener('online',scheduleSync);
     syncNow();
+    initVideoClock();
   }
   init().catch(err=>{console.error(err);document.body.textContent='No se pudo iniciar Órbita. Revisa la consola: '+err.message});
 })();
