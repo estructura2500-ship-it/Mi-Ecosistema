@@ -1,5 +1,5 @@
-const cacheName='orbita-library-v2-3';
-const files=['./','./index.html','./app.js','./style.css','./manifest.webmanifest','./assets/icon-48.png','./assets/fondo-orbita.jpg'];
+const cacheName='orbita-library-v2-4';
+const files=['./','./index.html','./app.js','./metadata.js','./style.css','./manifest.webmanifest','./assets/icon-48.png','./assets/fondo-orbita.jpg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

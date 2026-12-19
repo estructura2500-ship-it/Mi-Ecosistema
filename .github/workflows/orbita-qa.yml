@@ -1,0 +1,22 @@
+name: Pruebas de ÓRBITA
+on:
+  push:
+    branches: [orbita-miniaturas-test]
+permissions:
+  contents: read
+jobs:
+  navegador:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: pip install playwright
+      - run: python -m playwright install chromium
+      - run: python -m http.server 8091 --directory ecosistema-personal/apps/orbita > /tmp/servidor.log 2>&1 & python -u thumbnail-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: '*.png'
+

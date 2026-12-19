@@ -61,7 +61,65 @@
       const thumb=await fetchTikTokThumbnail(url);
       return {favicon,previewUrl:thumb||'',previewKind:thumb?'tiktok':''};
     }
-    return {favicon,previewUrl:'',previewKind:''};
+    const cover=await pageThumbnail(url);
+    return {favicon,previewUrl:cover,previewKind:cover?'web':''};
+  }
+  const thumbnailParser=()=>import('./metadata.js');
+  async function pageThumbnail(raw){
+    let url;try{url=new URL(raw)}catch{return ''}
+    if(!/^https?:$/.test(url.protocol)||url.username||url.password)return '';
+    if(/\.(?:mp4|webm|mov|m4v|mp3|pdf|zip)(?:$)/i.test(url.pathname))return '';
+    try{
+      const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(4000)});
+      if(response.ok && /html/i.test(response.headers.get('content-type')||'')){
+        const reader=response.body.getReader(),decoder=new TextDecoder();
+        let html='',size=0;
+        try{
+          while(size<524288){
+            const part=await reader.read();if(part.done)break;
+            size+=part.value.length;html+=decoder.decode(part.value,{stream:true});
+          }
+        }finally{await reader.cancel()}
+        const thumb=(await thumbnailParser()).extractThumbnail(html,response.url||url.href);
+        if(thumb)return thumb;
+      }else await response.body?.cancel();
+    }catch{}
+    try{
+      let auth=await local.get(accountKey);
+      if(!auth)return '';
+      if(auth.expires_at<Date.now()/1000+100){await syncNow();auth=await local.get(accountKey)}
+      const result=await request('/functions/v1/orbita-thumbnail',{url:url.href},auth.access_token);
+      return (await thumbnailParser()).imageURL(result.previewUrl,url.href);
+    }catch{return ''}
+  }
+  let updatingThumbnails=false;
+  async function updateThumbnails(){
+    if(updatingThumbnails)return;
+    updatingThumbnails=true;
+    const button=$('[data-action="thumbnails"]');
+    if(button){button.disabled=true;button.textContent='Buscando portadas…'}
+    try{
+      const missing=state.items.filter(x=>!x.previewUrl).slice(0,40);
+      let found=0,index=0;
+      async function worker(){
+        while(index<missing.length){
+          const item=missing[index++],meta=await deriveVisualMeta(item.url);
+          if(!meta.previewUrl)continue;
+          await mutate(d=>{
+            const current=d.items.find(x=>x.id===item.id);
+            if(current && current.url===item.url && !current.previewUrl){
+              Object.assign(current,meta,{updatedAt:Date.now()});found++;
+            }
+          });
+        }
+      }
+      await Promise.all([worker(),worker()]);
+      toast(found+' miniaturas añadidas.'+(!found?' Puedes pegar una imagen desde Editar o conectar la nube.':''));
+    }catch(err){toast('No se pudieron guardar las miniaturas. '+err.message,true)}
+    finally{
+      updatingThumbnails=false;
+      if(button){button.disabled=false;button.textContent='Actualizar miniaturas'}
+    }
   }
   const catById=id=>state.categories.find(c=>c.id===id)||state.categories.find(c=>c.id==='otros')||CATS[CATS.length-1];
   const optionPrefix=c=>c?.iconType==='domain'?'🌐 ':(c?.emoji||c?.iconValue||'📁')+' ';
@@ -171,7 +229,7 @@
   }
   function rootHTML(){
     return `<div class="app-shell"><header class="topbar"><div class="brand"><img src="assets/icon-48.png" alt="Órbita"><div><b>ÓRBITA</b><small>Biblioteca personal</small></div></div><div class="top-right"><button id="cloudLabel" class="btn sm" data-action="cloud">Conectar nube</button><button type="button" class="icon-btn" data-action="settings" title="Configuración y respaldos" aria-label="Configuración">⚙️</button>${view==='sidebar'?'<button type="button" class="icon-btn" data-action="full" title="Abrir escritorio completo" aria-label="Escritorio completo">↗</button>':''}</div></header>
-      <div class="libraryBar"><button data-action="feed">▶ Mi feed</button><button data-action="videos" id="videosOnly">Videos</button><button data-action="add">＋ Guardar enlace</button><button data-action="protection" class="align" id="modeLabel"></button></div>
+      <div class="libraryBar"><button data-action="feed">▶ Mi feed</button><button data-action="videos" id="videosOnly">Videos</button><button data-action="thumbnails">Actualizar miniaturas</button><button data-action="add">＋ Guardar enlace</button><button data-action="protection" class="align" id="modeLabel"></button></div>
       <div hidden><span id="total-num"></span><span id="groups-num"></span><span id="fav-num"></span></div>
       <section class="actions" ${isExtension?"":"style=display:none"}><div class="actions-title"><b>⚡ Guardado rápido</b><small>Desde la pestaña que estás utilizando</small></div><button type="button" class="btn primary" data-action="save-close" title="Guardar la pestaña actual y cerrarla">✦ Guardar y cerrar</button><button type="button" class="btn" data-action="save">＋ Guardar pestaña</button><button type="button" class="btn blue" data-action="save-window-close" title="Guarda las pestañas de la ventana actual y cierra las no fijadas">▣ Guardar ventana</button><button type="button" class="btn" data-action="add">＋ Enlace manual</button></section>
       <div class="main-layout"><nav class="sidebar-nav"><div class="section-heading">Tus espacios</div><div class="nav-list" id="nav-list"></div><div class="nav-divider"></div><button type="button" class="nav-item" data-action="new-category"><span class="cat-emoji">⊕</span><span>Crear colección</span></button><button type="button" class="nav-item" data-action="manage-categories"><span class="cat-emoji">☷</span><span>Ordenar categorías</span></button><div class="nav-bottom">Organiza sin límites.<br>Menos pestañas, más claridad.</div></nav>
@@ -201,10 +259,15 @@
   const relatedToText=links=>(links||[]).map(x=>`${x.name} | ${x.url}`).join('\n');
   function parseRelated(text){return text.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{let pos=line.indexOf('|');let name=pos>=0?line.slice(0,pos).trim():'Enlace adicional',url=pos>=0?line.slice(pos+1).trim():line;return{name:name||hostname(url),url}}).filter(l=>urlValid(l.url)).slice(0,70)}
   function editItem(id){const found=state.items.find(x=>x.id===id), x=found||{title:'',url:'',category:'otros',notes:'',tags:'',related:[]};
-    modalHTML(`<div class="modal-head"><div><h2>${found?'Editar página':'Guardar enlace manual'}</h2><p class="lead">Guarda el enlace, clasifícalo y añade notas o varias direcciones relacionadas.</p></div><button type="button" class="icon-btn" data-action="modal-close" aria-label="Cerrar">×</button></div><form id="edit-form" data-id="${found?esc(found.id):''}"><label class="field"><span>Nombre del enlace</span><input name="title" required maxlength="300" value="${esc(x.title)}" placeholder="Ej. Cámara para mi celular"></label><label class="field"><span>Dirección URL</span><input name="url" required value="${esc(x.url)}" placeholder="https://... o file:///..."></label><div class="field-row"><label class="field"><span>Colección</span><select name="category">${state.categories.map(c=>`<option value="${esc(c.id)}" ${c.id===x.category?'selected':''}>${esc(optionPrefix(c)+c.name)}</option>`).join('')}</select></label><div class="tag-field-cell">${tagsEditorHTML('edit',x.tags)}</div></div><label class="field"><span>Notas personales (se amplían al escribir)</span><textarea name="notes" class="autogrow" rows="4" placeholder="Ideas, referencias, por qué lo guardaste, qué falta revisar...">${esc(x.notes)}</textarea><small>Sin límite visual de altura; puedes escribir notas extensas.</small></label><label class="field"><span>Enlaces relacionados (uno por línea)</span><textarea name="related" class="autogrow" rows="3" placeholder="Oferta de tienda A | https://ejemplo.com/producto">${esc(relatedToText(x.related))}</textarea><small>Formato: Nombre que quieras | https://direccion.com</small></label><div class="modal-foot"><button type="button" class="btn" data-action="modal-close">Cancelar</button><button type="submit" class="btn primary">Guardar cambios</button></div></form>`);
+    modalHTML(`<div class="modal-head"><div><h2>${found?'Editar página':'Guardar enlace manual'}</h2><p class="lead">Guarda el enlace, clasifícalo y añade notas o varias direcciones relacionadas.</p></div><button type="button" class="icon-btn" data-action="modal-close" aria-label="Cerrar">×</button></div><form id="edit-form" data-id="${found?esc(found.id):''}"><label class="field"><span>Nombre del enlace</span><input name="title" required maxlength="300" value="${esc(x.title)}" placeholder="Ej. Cámara para mi celular"></label><label class="field"><span>Dirección URL</span><input name="url" required value="${esc(x.url)}" placeholder="https://... o file:///..."></label><div class="field-row"><label class="field"><span>Colección</span><select name="category">${state.categories.map(c=>`<option value="${esc(c.id)}" ${c.id===x.category?'selected':''}>${esc(optionPrefix(c)+c.name)}</option>`).join('')}</select></label><div class="tag-field-cell">${tagsEditorHTML('edit',x.tags)}</div></div><label class="field"><span>Imagen de miniatura (opcional)</span><input name="cover" type="url" value="${esc(x.previewUrl||'')}" placeholder="https://…/portada.jpg"><small>Se intenta detectar automáticamente. Puedes pegar otra imagen.</small></label><label class="field"><span>Notas personales (se amplían al escribir)</span><textarea name="notes" class="autogrow" rows="4" placeholder="Ideas, referencias, por qué lo guardaste, qué falta revisar...">${esc(x.notes)}</textarea><small>Sin límite visual de altura; puedes escribir notas extensas.</small></label><label class="field"><span>Enlaces relacionados (uno por línea)</span><textarea name="related" class="autogrow" rows="3" placeholder="Oferta de tienda A | https://ejemplo.com/producto">${esc(relatedToText(x.related))}</textarea><small>Formato: Nombre que quieras | https://direccion.com</small></label><div class="modal-foot"><button type="button" class="btn" data-action="modal-close">Cancelar</button><button type="submit" class="btn primary">Guardar cambios</button></div></form>`);
     document.querySelectorAll('textarea.autogrow').forEach(growTextarea);setupTagsEditor('edit',x.tags);
     $('#edit-form').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const url=String(f.get('url')).trim();if(!urlValid(url)){toast('Ingresa una dirección https://, http:// o file:// válida.',true);return}const title=String(f.get('title')).trim();const editTags=tagsString(readTagsEditor('edit'));if(!title){toast('Escribe un título.',true);return}
-      try{const meta=await deriveVisualMeta(url);await mutate(d=>{
+      try{
+        const manual=String(f.get('cover')||'').trim();
+        const image=manual?(await thumbnailParser()).imageURL(manual,url):'';
+        if(manual&&!image)throw Error('La miniatura debe ser una dirección http o https.');
+        const meta=image?{favicon:faviconForUrl(url),previewUrl:image,previewKind:'web'}:await deriveVisualMeta(url);
+        await mutate(d=>{
         if(d.items.some(y=>y.id!==id&&canonical(y.url)===canonical(url)))throw Error('Este enlace ya está guardado.');
         if(found){const item=d.items.find(y=>y.id===id);if(!item)return;if(canonical(item.url)!==canonical(url)){item.watch=cleanWatch();item.previewUrl='';item.previewKind=''}Object.assign(item,{title,url,category:String(f.get('category')),notes:String(f.get('notes')).slice(0,50000),tags:editTags,related:parseRelated(String(f.get('related'))),favicon:meta.favicon||item.favicon||'',previewUrl:meta.previewUrl||item.previewUrl||'',previewKind:meta.previewKind||item.previewKind||'',updatedAt:Date.now()});}else d.items.push({id:uid(),title,url,category:String(f.get('category')),notes:String(f.get('notes')).slice(0,50000),tags:editTags,related:parseRelated(String(f.get('related'))),favorite:false,createdAt:Date.now(),updatedAt:Date.now(),favicon:meta.favicon||'',previewUrl:meta.previewUrl||'',previewKind:meta.previewKind||''})});closeModal();toast('Enlace guardado en Órbita.');}catch(err){toast('No se pudo guardar: '+err.message,true)}
     });
@@ -436,6 +499,11 @@
       case 'star':await mutate(d=>{const x=d.items.find(z=>z.id===id);if(x)x.favorite=!x.favorite});break;
       case 'delete':if(item()&&confirm(`¿Eliminar «${item().title}» de tu biblioteca? Esto no cierra ninguna pestaña.`)){await mutate(d=>{d.items=d.items.filter(x=>x.id!==id)});toast('Enlace eliminado.')}break;
       case 'related':{const x=item(),l=x?.related?.[Number(elem.dataset.idx)];if(l)await openUrl(l.url);break}
+      case 'thumbnails':
+        if(isExtension && api.permissions?.request){
+          try{await api.permissions.request({origins:['https://*/*','http://*/*']})}catch{}
+        }
+        await updateThumbnails();break;
       case 'cloud':await cloudPanel();break;
       case 'feed':case 'protection':feedPanel();break;
       case 'videos':videosOnly=!videosOnly;render();break;
