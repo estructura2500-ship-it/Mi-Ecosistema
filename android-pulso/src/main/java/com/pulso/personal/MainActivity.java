@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
   updates=new UpdateManager(this);
-  web.loadUrl(URL+"?view=plan&controls=6");handler.post(poll);
+  web.loadUrl(URL+"?view=plan&controls=7");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
