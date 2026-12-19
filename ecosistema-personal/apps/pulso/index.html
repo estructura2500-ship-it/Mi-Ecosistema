@@ -1535,7 +1535,9 @@ function occasionPanel(records=timeRecords(ui.date,ui.date)){
  const choices=occasionChoices(),imports=occasionImports(),today=records.filter(r=>r.kind==='ocasional'&&r.date===ui.date);
  const share=new URLSearchParams(location.hash.slice(1));
  const mins=Number(share.get('min'));
- const fromOrbita=share.get('orbita') && Number.isInteger(mins) && mins>0 && mins<=1440;
+ const seconds=Number(share.get('sec'));
+ const exactOrbita=Number.isInteger(seconds)&&seconds>0&&seconds<=86400;
+ const fromOrbita=share.get('orbita') && (exactOrbita || (Number.isInteger(mins) && mins>0 && mins<=1440));
  const title=fromOrbita?'ÓRBITA · '+share.get('orbita').slice(0,78):'';
  const first=fromOrbita?null:choices[0];
  return '<details id="oc-panel" class="card" '+(ui.ocOpen||imports.length||fromOrbita?'open':'')+'><summary>Actividades ocasionales <span>'+(today.length?dur(sumSec(today)):'＋ Registrar')+'</span></summary>'+
@@ -1546,7 +1548,7 @@ function occasionPanel(records=timeRecords(ui.date,ui.date)){
  '<label class="oc-name" '+(first?'hidden':'')+'>Nombre<input name="title" maxlength="90" value="'+E(title)+'" placeholder="¿Qué hiciste?" '+(first?'disabled':'required')+'></label>'+
  '<label>Área<select name="area">'+optionAreas(first?.area||'Casa')+'</select></label>'+
  (ui.date===nowDate()?'<label>Cómo medir<select name="measure"><option value="manual">Registrar tiempo</option><option value="timer">Temporizador</option><option value="stopwatch">Cronómetro</option></select></label>':'')+
- '<label data-oc-duration><span>Tiempo</span><input name="duration" type="text" value="'+(fromOrbita?mins:'')+'" placeholder="30 min o 1:30" inputmode="text" maxlength="10" autocomplete="off" required></label>'+
+ '<label data-oc-duration><span>Tiempo</span><input name="duration" type="text" value="'+(fromOrbita?(exactOrbita?clockFmt(seconds):mins):'')+'" placeholder="30 min o 1:30:15" inputmode="text" maxlength="10" autocomplete="off" required></label>'+
  '<label data-oc-min>Mínimo opcional (min o h:mm)<input type="text" name="planned" placeholder="Sin mínimo" maxlength="10"></label>'+
  occasionFields()+companionPanel()+'<button class="btn primary" type="submit">Registrar</button></form>'+
  '<div class="oc-links"><button class="btn small" type="button" data-oc-pin hidden>Guardar en la lista sin registrar</button><button class="btn small" type="button" data-oc-drop '+(first?'':'hidden')+'>Quitar de mi lista</button><button class="btn small" type="button" data-oc-report>Ver estadísticas</button></div>'+
@@ -1589,6 +1591,8 @@ function occasionReport(rows){
 function ocDuration(input){
  const value=input.value.trim().replace(/\s*min$/i,'');
  const seconds=reviewSeconds(value);
+ const exactManual=input.name==='duration'&&input.form?.id==='oc-form'&&(!input.form.elements.measure||input.form.elements.measure.value==='manual')&&/^\d{1,2}:[0-5]\d:[0-5]\d$/.test(value);
+ if(exactManual&&Number.isInteger(seconds)&&seconds>=1&&seconds<=86400)return seconds;
  if(!Number.isFinite(seconds)||seconds<60||seconds>86400||seconds%60){input.setCustomValidity('Escribe entre 1 y 1440 minutos enteros o usa horas y minutos, por ejemplo 1:30.');input.reportValidity();return 0}
  return seconds;
 }
