@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="co.ecosistema.orbita" android:versionCode="203" android:versionName="2.0.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="co.ecosistema.orbita" android:versionCode="204" android:versionName="2.0.4">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/orbita" android:label="ÓRBITA" android:theme="@android:style/Theme.Material.NoActionBar">
@@ -102,6 +102,41 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="https" android:host="fb.watch"/>
         <data android:scheme="http" android:host="fb.watch"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="youtube.com"/>
+        <data android:scheme="http" android:host="youtube.com"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="www.youtube.com"/>
+        <data android:scheme="http" android:host="www.youtube.com"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="m.youtube.com"/>
+        <data android:scheme="http" android:host="m.youtube.com"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="music.youtube.com"/>
+        <data android:scheme="http" android:host="music.youtube.com"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="youtu.be"/>
+        <data android:scheme="http" android:host="youtu.be"/>
       </intent-filter>
     </activity>
   </application>

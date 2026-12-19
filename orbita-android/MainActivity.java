@@ -69,7 +69,11 @@ public class MainActivity extends Activity {
                         openFocus(url,seconds);
                     } else send("blocked",0);
                 } else if(request.hasGesture() && "https".equals(u.getScheme())) {
-                    try {startActivity(new Intent(Intent.ACTION_VIEW,u));} catch(ActivityNotFoundException ignored){}
+                    try {
+                        Intent browser=new Intent(Intent.ACTION_VIEW,u);
+                        browser.setSelector(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER));
+                        startActivity(browser);
+                    } catch(ActivityNotFoundException ignored){}
                 }
                 return true;
             }
@@ -140,7 +144,7 @@ public class MainActivity extends Activity {
         if(url==null || url.getUserInfo()!=null)return false;
         String scheme=url.getScheme(),host=url.getHost();
         return ("https".equals(scheme)||"http".equals(scheme)) &&
-            ("tiktok.com".equals(host)||"www.tiktok.com".equals(host)||"m.tiktok.com".equals(host)||"vt.tiktok.com".equals(host)||"vm.tiktok.com".equals(host)||"instagram.com".equals(host)||"www.instagram.com".equals(host)||"m.instagram.com".equals(host)||"facebook.com".equals(host)||"www.facebook.com".equals(host)||"m.facebook.com".equals(host)||"web.facebook.com".equals(host)||"fb.watch".equals(host)) &&
+            ("tiktok.com".equals(host)||"www.tiktok.com".equals(host)||"m.tiktok.com".equals(host)||"vt.tiktok.com".equals(host)||"vm.tiktok.com".equals(host)||"instagram.com".equals(host)||"www.instagram.com".equals(host)||"m.instagram.com".equals(host)||"facebook.com".equals(host)||"www.facebook.com".equals(host)||"m.facebook.com".equals(host)||"web.facebook.com".equals(host)||"fb.watch".equals(host)||"youtube.com".equals(host)||"www.youtube.com".equals(host)||"m.youtube.com".equals(host)||"music.youtube.com".equals(host)||"youtu.be".equals(host)) &&
             (url.getPort()==-1 || url.getPort()==443 && "https".equals(scheme) || url.getPort()==80 && "http".equals(scheme));
     }
     private void receive(Intent intent){

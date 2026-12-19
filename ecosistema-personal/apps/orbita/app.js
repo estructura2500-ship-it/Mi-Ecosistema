@@ -1168,7 +1168,7 @@
     if(incoming){
       history.replaceState(null,'',location.pathname);
       let url;try{url=new URL(incoming)}catch{return}
-      if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!["tiktok.com","www.tiktok.com","m.tiktok.com","vt.tiktok.com","vm.tiktok.com","instagram.com","www.instagram.com","m.instagram.com","facebook.com","www.facebook.com","m.facebook.com","web.facebook.com","fb.watch"].includes(url.hostname))return;
+      if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!["tiktok.com","www.tiktok.com","m.tiktok.com","vt.tiktok.com","vm.tiktok.com","instagram.com","www.instagram.com","m.instagram.com","facebook.com","www.facebook.com","m.facebook.com","web.facebook.com","fb.watch","youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be"].includes(url.hostname))return;
       if(session)end(false);
       const found=state.items.find(x=>canonical(x.url)===canonical(url.href));
       if(identify(url.href)){

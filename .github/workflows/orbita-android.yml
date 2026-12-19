@@ -26,6 +26,6 @@ jobs:
         with:
           name: Orbita-Android
           path: |
-            orbita-android/build/Orbita-2.0.3-unsigned.apk
+            orbita-android/build/Orbita-2.0.4-unsigned.apk
             orbita-android/build/apksigner.jar
           if-no-files-found: error

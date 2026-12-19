@@ -13,10 +13,10 @@ cd build/dex
 zip -q ../base.apk classes.dex
 cd ..
 "$bt/zipalign" -f 4 base.apk aligned.apk
-cp aligned.apk Orbita-2.0.3-unsigned.apk
+cp aligned.apk Orbita-2.0.4-unsigned.apk
 cp "$bt/lib/apksigner.jar" apksigner.jar
 if [ -n "${ORBITA_SIGNING_KEYSTORE:-}" ]; then
   : "${ORBITA_SIGNING_PASSWORD:?Set the password for the permanent private signing key}"
-  "$bt/apksigner" sign --ks "$ORBITA_SIGNING_KEYSTORE" --ks-pass env:ORBITA_SIGNING_PASSWORD --out Orbita-2.0.3.apk aligned.apk
-  "$bt/apksigner" verify --verbose Orbita-2.0.3.apk
+  "$bt/apksigner" sign --ks "$ORBITA_SIGNING_KEYSTORE" --ks-pass env:ORBITA_SIGNING_PASSWORD --out Orbita-2.0.4.apk aligned.apk
+  "$bt/apksigner" verify --verbose Orbita-2.0.4.apk
 fi
