@@ -48,7 +48,9 @@ public class MainActivity extends Activity {
                 if (!request.isForMainFrame()) return false;
                 Uri u=request.getUrl();
                 if (u.toString().split("[?#]",2)[0].equals(HOME)) return false;
-                if ("orbita".equals(u.getScheme()) && "export".equals(u.getHost()) && request.hasGesture() && view.getUrl().startsWith(HOME)) {
+                if ("orbita".equals(u.getScheme()) && "link-settings".equals(u.getHost()) && request.hasGesture() && view.getUrl()!=null && view.getUrl().startsWith(HOME)) {
+                    openLinkSettings();
+                } else if ("orbita".equals(u.getScheme()) && "export".equals(u.getHost()) && request.hasGesture() && view.getUrl().startsWith(HOME)) {
                     library.evaluateJavascript("localStorage.getItem('orbita-data-v1') || ''",encoded->{
                         try {
                             pendingExport=new JSONArray("["+encoded+"]").getString(0);
@@ -124,13 +126,37 @@ public class MainActivity extends Activity {
     }
     @Override public void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if(Intent.ACTION_SEND.equals(intent.getAction()))receive(intent);
+        if(Intent.ACTION_SEND.equals(intent.getAction()) || Intent.ACTION_VIEW.equals(intent.getAction())){setIntent(intent);receive(intent);}
+    }
+    private void openLinkSettings(){
+        Uri app=Uri.parse("package:"+getPackageName());
+        try{
+            startActivity(new Intent("android.settings.APP_OPEN_BY_DEFAULT_SETTINGS",app));
+        }catch(ActivityNotFoundException ex){
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,app));
+        }
+    }
+    private boolean supportedLink(Uri url){
+        if(url==null || url.getUserInfo()!=null)return false;
+        String scheme=url.getScheme(),host=url.getHost();
+        return ("https".equals(scheme)||"http".equals(scheme)) &&
+            ("tiktok.com".equals(host)||"www.tiktok.com".equals(host)||"m.tiktok.com".equals(host)||"vt.tiktok.com".equals(host)||"vm.tiktok.com".equals(host)||"instagram.com".equals(host)||"www.instagram.com".equals(host)||"m.instagram.com".equals(host)||"facebook.com".equals(host)||"www.facebook.com".equals(host)||"m.facebook.com".equals(host)||"web.facebook.com".equals(host)||"fb.watch".equals(host)) &&
+            (url.getPort()==-1 || url.getPort()==443 && "https".equals(scheme) || url.getPort()==80 && "http".equals(scheme));
     }
     private void receive(Intent intent){
         String link="";
         if(Intent.ACTION_SEND.equals(intent.getAction())){
             Matcher match=Pattern.compile("https?://[^\\s<>]+").matcher(String.valueOf(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)));
             if(match.find())link="#capture="+Uri.encode(match.group());
+        }
+        if(Intent.ACTION_VIEW.equals(intent.getAction())){
+            Uri incoming=intent.getData();
+            if(!supportedLink(incoming)){
+                Toast.makeText(this,"Este enlace no está admitido",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if("http".equals(incoming.getScheme()))incoming=incoming.buildUpon().scheme("https").authority(incoming.getHost()).build();
+            link="#open="+Uri.encode(incoming.toString());
         }
         leaveFull();
         closeFocus("closed",0);

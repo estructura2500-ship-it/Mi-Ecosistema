@@ -229,7 +229,7 @@
   }
   function rootHTML(){
     return `<div class="app-shell"><header class="topbar"><div class="brand"><img src="assets/icon-48.png" alt="Órbita"><div><b>ÓRBITA</b><small>Biblioteca personal</small></div></div><div class="top-right"><button id="cloudLabel" class="btn sm" data-action="cloud">Conectar nube</button><button type="button" class="icon-btn" data-action="settings" title="Configuración y respaldos" aria-label="Configuración">⚙️</button>${view==='sidebar'?'<button type="button" class="icon-btn" data-action="full" title="Abrir escritorio completo" aria-label="Escritorio completo">↗</button>':''}</div></header>
-      <div class="libraryBar"><button data-action="feed">▶ Mi feed</button><button data-action="videos" id="videosOnly">Videos</button><button data-action="thumbnails">Actualizar miniaturas</button><button data-action="add">＋ Guardar enlace</button><button data-action="protection" class="align" id="modeLabel"></button></div>
+      <div class="libraryBar"><button data-action="feed">▶ Mi feed</button><button data-action="videos" id="videosOnly">Videos</button><button data-action="thumbnails">Actualizar miniaturas</button>${androidApp?'<button data-action="link-settings">Abrir enlaces de redes</button>':''}<button data-action="add">＋ Guardar enlace</button><button data-action="protection" class="align" id="modeLabel"></button></div>
       <div hidden><span id="total-num"></span><span id="groups-num"></span><span id="fav-num"></span></div>
       <section class="actions" ${isExtension?"":"style=display:none"}><div class="actions-title"><b>⚡ Guardado rápido</b><small>Desde la pestaña que estás utilizando</small></div><button type="button" class="btn primary" data-action="save-close" title="Guardar la pestaña actual y cerrarla">✦ Guardar y cerrar</button><button type="button" class="btn" data-action="save">＋ Guardar pestaña</button><button type="button" class="btn blue" data-action="save-window-close" title="Guarda las pestañas de la ventana actual y cierra las no fijadas">▣ Guardar ventana</button><button type="button" class="btn" data-action="add">＋ Enlace manual</button></section>
       <div class="main-layout"><nav class="sidebar-nav"><div class="section-heading">Tus espacios</div><div class="nav-list" id="nav-list"></div><div class="nav-divider"></div><button type="button" class="nav-item" data-action="new-category"><span class="cat-emoji">⊕</span><span>Crear colección</span></button><button type="button" class="nav-item" data-action="manage-categories"><span class="cat-emoji">☷</span><span>Ordenar categorías</span></button><div class="nav-bottom">Organiza sin límites.<br>Menos pestañas, más claridad.</div></nav>
@@ -504,6 +504,7 @@
           try{await api.permissions.request({origins:['https://*/*','http://*/*']})}catch{}
         }
         await updateThumbnails();break;
+      case 'link-settings':location.href='orbita://link-settings';break;
       case 'cloud':await cloudPanel();break;
       case 'feed':case 'protection':feedPanel();break;
       case 'videos':videosOnly=!videosOnly;render();break;
@@ -969,13 +970,23 @@
       $('#message').textContent='Usa reproducir en el visor aislado.';
     }else showVideo();
   }
+  async function saveIncoming(item){
+    if(!item._incoming)return;
+    await mutate(d=>{
+      const existing=d.items.find(x=>canonical(x.url)===canonical(item.url));
+      if(existing){item.id=existing.id;return}
+      d.items.push({...item});
+    });
+    item._incoming=false;
+    toast('Video guardado en ÓRBITA.');
+  }
   function showVideo(){
     const item=session.list[session.index];
     player={item,v:identify(item.url),pos:item.watch.pos,signal:0,saved:Date.now(),a:0,b:0,method:'Interno'};
     const p=player;
     measure(p.v.type,'total');
     $('#cinema').innerHTML='<div class="viewer"><header><button data-vid="end" aria-label="Cerrar visor">×</button><strong>'+esc(prefs.purpose||p.v.type)+'</strong><span>'+(session.index+1)+' / '+session.list.length+'</span><time id="remaining"></time></header>'+
-      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('•••','tools')+'</div>'+
+      '<div id="stage"></div><h3>'+esc(item.title)+'</h3><div class="controls">'+btn('↑','prev')+btn('↓','next')+(item._incoming?btn('Guardar en ÓRBITA','saveincoming'): '')+btn('↻ Repetir','replay')+btn('☆','fav')+btn('Nota · <span id="position">'+clock(p.pos)+'</span>','note')+btn('•••','tools')+'</div>'+
       '<div class="tools" '+(prefs.sort==='Entrenamiento'?'':'hidden')+'>'+btn('−5 s','back')+btn('A · Inicio','a')+btn('B · Fin','b')+btn('Quitar bucle','clear')+btn('Pantalla completa','full')+btn('Flotante','pip')+btn('Otro método','fallback')+(prefs.mode!=='Blindado'?btn('Abrir original','original'):'')+'<small id="message"></small></div></div>';
     const star=$('[data-vid="fav"]');star.textContent=item.favorite?'★':'☆';
     $('#cinema').onclick=async e=>{
@@ -983,18 +994,21 @@
       const action=b.dataset.vid;
       if(action==='end')return end();
       if(action==='replay')return replay();
+      if(action==='saveincoming'){await saveIncoming(item);b.remove();return}
       if(action==='prev'||action==='next')return step(action==='prev'?-1:1);
       if(action==='tools'){$('.tools').hidden=!$('.tools').hidden;return}
       if(action==='retry'){item.watch.method='';detach();showVideo();return}
       if(action==='fallback')return fallback();
       if(action==='original')return original(item.url);
       if(action==='fav'){
+        await saveIncoming(item);
         await mutate(d=>{const x=d.items.find(x=>x.id===item.id);if(x)x.favorite=!x.favorite});
         item.favorite=state.items.find(x=>x.id===item.id)?.favorite;
         star.textContent=item.favorite?'★':'☆';return;
       }
       if(action==='note'){
         const note=prompt('Nota en '+clock(p.pos));
+        if(note?.trim()){await saveIncoming(item);}
         if(note?.trim())await mutate(d=>{const x=d.items.find(x=>x.id===item.id);if(x)x.notes=[x.notes,'['+clock(p.pos)+'] '+note.trim()].filter(Boolean).join('\n')});
         return;
       }
@@ -1150,6 +1164,20 @@
     if(isExtension&&api.storage?.onChanged)api.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[KEY]){state=normalize(changes[KEY].newValue);render()}});
     function receiveLink(){
     const searchParams=new URLSearchParams(location.hash.length>1?location.hash.slice(1).replace(/^share[?]/,''):location.search);
+    const incoming=searchParams.get('open');
+    if(incoming){
+      history.replaceState(null,'',location.pathname);
+      let url;try{url=new URL(incoming)}catch{return}
+      if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!["tiktok.com","www.tiktok.com","m.tiktok.com","vt.tiktok.com","vm.tiktok.com","instagram.com","www.instagram.com","m.instagram.com","facebook.com","www.facebook.com","m.facebook.com","web.facebook.com","fb.watch"].includes(url.hostname))return;
+      if(session)end(false);
+      const found=state.items.find(x=>canonical(x.url)===canonical(url.href));
+      if(identify(url.href)){
+        begin([found||{id:uid(),title:'Video de '+identify(url.href).type,url:url.href,category:'videos',notes:'',tags:'',related:[],favorite:false,createdAt:Date.now(),updatedAt:Date.now(),watch:cleanWatch(),_incoming:true}]);
+      }else{
+        showSaveChooser([{url:url.href,title:url.hostname}],'external');
+      }
+      return;
+    }
     const captured=searchParams.get('capture')||searchParams.get('url')||searchParams.get('text')?.match(/https?:\/\/[^\s<>]+/)?.[0];
     if(captured&&urlValid(captured)&&(isExtension||/^https?:/.test(captured))){if(session)end(false);
       const title=searchParams.get('title')||hostname(captured);

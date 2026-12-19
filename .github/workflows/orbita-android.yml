@@ -25,5 +25,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Orbita-Android
-          path: orbita-android/build/Orbita-2.0.apk
+          path: |
+            orbita-android/build/Orbita-2.0.3-unsigned.apk
+            orbita-android/build/apksigner.jar
           if-no-files-found: error

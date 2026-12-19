@@ -13,8 +13,10 @@ cd build/dex
 zip -q ../base.apk classes.dex
 cd ..
 "$bt/zipalign" -f 4 base.apk aligned.apk
-if [ ! -f local.jks ]; then
-  keytool -genkeypair -keystore local.jks -storepass android -keypass android -alias orbita -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Orbita Local'
+cp aligned.apk Orbita-2.0.3-unsigned.apk
+cp "$bt/lib/apksigner.jar" apksigner.jar
+if [ -n "${ORBITA_SIGNING_KEYSTORE:-}" ]; then
+  : "${ORBITA_SIGNING_PASSWORD:?Set the password for the permanent private signing key}"
+  "$bt/apksigner" sign --ks "$ORBITA_SIGNING_KEYSTORE" --ks-pass env:ORBITA_SIGNING_PASSWORD --out Orbita-2.0.3.apk aligned.apk
+  "$bt/apksigner" verify --verbose Orbita-2.0.3.apk
 fi
-"$bt/apksigner" sign --ks local.jks --ks-pass pass:android --out Orbita-2.0.apk aligned.apk
-"$bt/apksigner" verify --verbose Orbita-2.0.apk
