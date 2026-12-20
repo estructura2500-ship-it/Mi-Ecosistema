@@ -211,7 +211,7 @@ body{background:radial-gradient(ellipse 850px 450px at 85% -15%,#142b682c,transp
 
 .ecs-open{position:fixed;right:16px;bottom:18px;z-index:99998;background:#172636;color:white;border:1px solid #557d9d;border-radius:100px;padding:10px 15px;font:600 13px system-ui;box-shadow:0 5px 20px #0006}
 @media(max-width:760px){body .ecs-open{right:12px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));}}
-.pulso-block-controls{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.pulso-block-details>summary{cursor:pointer;padding:10px 16px;color:var(--muted);font-weight:650}.pulso-block-details:not([open])>summary{border-top:1px solid var(--stroke2)}.pulso-analysis{margin-bottom:18px}.analysis-bars{display:flex;gap:8px;align-items:end;min-height:160px}.analysis-day{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;text-align:center}.analysis-stack{height:115px;width:min(32px,80%);display:flex;flex-direction:column;justify-content:end;background:var(--panel2);border-radius:6px;overflow:hidden}.analysis-real{background:#418dc0}.analysis-est{background:#e5b66d}.analysis-key{color:#b78945}</style>
+.pulso-block-controls{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.pulso-block-details>summary{cursor:pointer;padding:10px 16px;color:var(--muted);font-weight:650}.pulso-block-details:not([open])>summary{border-top:1px solid var(--stroke2)}.pulso-analysis{margin-bottom:18px}.analysis-bars{display:flex;gap:8px;align-items:end;min-height:160px}.analysis-day{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;text-align:center}.analysis-stack{height:115px;width:min(32px,80%);display:flex;flex-direction:column;justify-content:end;background:var(--panel2);border-radius:6px;overflow:hidden}.analysis-real{background:#418dc0}.analysis-est{background:#e5b66d}.analysis-key{color:#b78945}.break-panel{margin-bottom:14px;display:grid;gap:9px}.break-actions{display:flex;gap:8px;flex-wrap:wrap}.break-panel small{color:var(--muted)}#break-status{margin-top:5px;color:var(--muted);font-variant-numeric:tabular-nums}</style>
 <script src="../../core/private-cloud.js?v=20261212-pulso-sync-v2" data-ecosistema-app="pulso"></script>
 <style>
 .pulso-mobile-clocks{width:min(100%,480px);margin:0 auto;display:grid;gap:10px}.pulso-mobile-clocks .clock-tile{background:var(--panel);border:1px solid var(--stroke);border-radius:15px;padding:12px;display:grid;gap:7px}.pulso-mobile-clocks .clock-tile.general{border-color:#3b776e}.pulso-mobile-clocks .clock-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.pulso-mobile-clocks .clock-label{font-size:11px;color:var(--muted);font-weight:700}.pulso-mobile-clocks .clock-number{font:800 27px/1.1 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.pulso-mobile-clocks .general .clock-number{color:var(--green)}.pulso-mobile-clocks .clock-title{overflow-wrap:anywhere;font-size:13px;font-weight:650}.pulso-mobile-clocks .clock-actions{display:flex;flex-wrap:wrap;gap:6px}.pulso-mobile-clocks .clock-actions button{flex:1;min-width:65px;padding:7px 8px;font-size:11px}.pulso-mobile-clocks select{width:100%;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--stroke2);border-radius:8px;padding:8px}.pulso-mobile-clocks .clock-footer{display:flex;gap:6px;flex-wrap:wrap}.pulso-mobile-clocks .clock-footer button{flex:1}.pulso-clocks-view #timer-dock{display:none!important}
@@ -961,7 +961,7 @@ const initialView=new URLSearchParams(location.search).get('view');
 const ui={page:(initialView==='relojes'||NAV.some(([id])=>id===initialView))?initialView:'hoy',date:nowDate(),month:nowDate().slice(0,7),timeScope:'day',search:'',focusArea:'Todas',showDone:false,areaSearch:'',areaState:'Todas',areaDimension:'Todas'};
 let storageOK=true,toastTimer=0;
  // Empty devices must pull their account before any template is saved.
-function save(){try{if(!db.agendaRolloverSince)db.agendaRolloverSince=datePlus(nowDate(),-1);localStorage.setItem(KEY,JSON.stringify(db));storageOK=true;calendarDirty=false;queueMicrotask(refreshAlarms);if(typeof publishPulsoStateV2==='function')setTimeout(publishPulsoStateV2,0)}catch(e){storageOK=false;toast('No se pudo guardar: el almacenamiento está lleno. Exporta un respaldo.')}}
+function save(){try{trackWorkStreak();if(!db.agendaRolloverSince)db.agendaRolloverSince=datePlus(nowDate(),-1);localStorage.setItem(KEY,JSON.stringify(db));storageOK=true;calendarDirty=false;queueMicrotask(refreshAlarms);if(typeof publishPulsoStateV2==='function')setTimeout(publishPulsoStateV2,0)}catch(e){storageOK=false;toast('No se pudo guardar: el almacenamiento está lleno. Exporta un respaldo.')}}
 // Plan schedules keep duration, actual start and reminder time independent.
 function validHour(value){return /^([01]\d|2[0-3]):[0-5]\d$/.test(value||'')}
 function planSeries(){return Array.isArray(db.planSeries)?db.planSeries:[]}
@@ -2035,7 +2035,7 @@ function renderCompactPlan(){
     (visible.length?visible.map(compactTaskRow).join(''):'<div class="pulso-zen-empty">Todas completadas ✓</div>')+
     '</div></section></div>';
  }).filter(Boolean);
- return dayGoal(day)+'<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2>'+
+ return dayGoal(day)+breakPanel()+'<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2>'+
  '<div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div>'+
  '<div class="pulso-zen-top-actions"><button type="button" class="btn small" id="compact-hide-done" aria-pressed="'+hide+'">'+(hide?'Mostrar completadas':'Ocultar completadas')+'</button>'+
  '<button type="button" class="btn small" data-alarm-open>'+ic('bell',16)+' Alarmas</button><button type="button" class="btn small" data-plan-warning data-alarm-warning hidden>Activar sonido</button><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>'+
@@ -2269,7 +2269,7 @@ function releasePulsoSession(kind,quiet=false){
  const t=db[kind];if(!t)return true;
  if(document.getElementById('modal-wrap').classList.contains('visible')){toast('Cierra el diálogo abierto antes de guardar y liberar el reloj.');return false;}
  const seconds=Math.max(0,Math.floor(kind==='timer'?timerElapsed():generalStopwatchElapsed()));
- const record=seconds>0?sessionRecord(t,kind,seconds,0,clockStartTime(t)):null;
+ const record=seconds>0&&!t.isBreak?sessionRecord(t,kind,seconds,0,clockStartTime(t)):null;
  if(record)db.sessions.push(record);
  db[kind]=null;save();
  if(!storageOK){db[kind]=t;if(record)db.sessions.pop();updateTimerDock();return false;}
@@ -2938,7 +2938,7 @@ function reviewSeconds(value){
  const parts=/^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(raw);
  return parts?Number(parts[1])*3600+Number(parts[2])*60+Number(parts[3]||0):NaN;
 }
-function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><div class="time-facts">'+timeSummary(t.minimumSeconds,num(t.priorSeconds)+seconds)+'</div><p class="tagline">Introduce minutos o usa horas:minutos con segundos opcionales. Deja el campo vacío si todo fue productivo.</p><div class="field"><label for="review-extra">Tiempo no productivo</label><div class="duration-entry"><input id="review-extra" name="extra" type="text" inputmode="decimal" placeholder="94:46 o 94:46:26" autocomplete="off"><button type="button" class="btn" id="review-colon" aria-label="Insertar dos puntos">:</button><button type="button" class="btn" id="review-all">Todo</button></div></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+clockStartTime(t)+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button type="button" class="btn danger" id="review-discard">Descartar sin guardar</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
+function timerEnd(kind="timer"){kind=kind==="stopwatch"?kind:"timer";let t=db[kind];if(!t)return;if(t.isBreak){stopPlanSound();releasePulsoSession(kind);toast('Descanso terminado');return;}if(t.running){if(kind==="timer")timerPause();else pauseGeneralStopwatch();}let seconds=Math.max(1,Math.floor(num(t.elapsed)));modal(modalHead('Revisar tiempo')+'<form id="timer-end-form" data-clock="'+kind+'"><div class="eyebrow">Tiempo total cronometrado</div><div class="big-number">'+clockFmt(seconds)+'</div><div class="time-facts">'+timeSummary(t.minimumSeconds,num(t.priorSeconds)+seconds)+'</div><p class="tagline">Introduce minutos o usa horas:minutos con segundos opcionales. Deja el campo vacío si todo fue productivo.</p><div class="field"><label for="review-extra">Tiempo no productivo</label><div class="duration-entry"><input id="review-extra" name="extra" type="text" inputmode="decimal" placeholder="94:46 o 94:46:26" autocomplete="off"><button type="button" class="btn" id="review-colon" aria-label="Insertar dos puntos">:</button><button type="button" class="btn" id="review-all">Todo</button></div></div><div class="field"><label>Hora real de inicio (opcional)</label><input name="startTime" type="time" value="'+clockStartTime(t)+'"></div><div class="modal-actions"><button type="button" class="btn" data-action="closeModal">Seguir después</button><button type="button" class="btn danger" id="review-discard">Descartar sin guardar</button><button class="btn primary" type="submit">Guardar tiempo</button></div></form>')
  const form=document.getElementById('timer-end-form');
  form.dataset.stamp=pulsoClockStamp(t);
  const summary=document.createElement('p');
@@ -3517,7 +3517,7 @@ document.addEventListener('pointerup',e=>{
 setTimeout(publishPulsoMiniState,500);
 
 // Refresh timer and clock without rerendering editable views.
-setInterval(()=>{let t=document.getElementById('timer-time');if(t&&db.timer)t.textContent=clockFmt(timerElapsed());let remaining=document.getElementById('timer-remaining');if(remaining&&db.timer){remaining.textContent='Restan '+miniTimeText(miniTimerRemaining());}let g=document.getElementById('pulso-stopwatch-time');if(g&&db.stopwatch)g.textContent=clockFmt(generalStopwatchElapsed());paintActiveSessions();updateMobileClocks();checkMiniTimerAlert();tickStepClock();paintPulsoFloatingWindow();let c=document.getElementById('live-clock');if(c)c.textContent=new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())},1000);
+setInterval(()=>{let t=document.getElementById('timer-time');if(t&&db.timer)t.textContent=clockFmt(timerElapsed());let remaining=document.getElementById('timer-remaining');if(remaining&&db.timer){remaining.textContent='Restan '+miniTimeText(miniTimerRemaining());}let g=document.getElementById('pulso-stopwatch-time');if(g&&db.stopwatch)g.textContent=clockFmt(generalStopwatchElapsed());paintActiveSessions();updateMobileClocks();checkMiniTimerAlert();paintBreakPanel();tickStepClock();paintPulsoFloatingWindow();let c=document.getElementById('live-clock');if(c)c.textContent=new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())},1000);
 
 function taskCategory(t){
  if(t?.category==='movement'||t?.category==='office')return t.category;
@@ -3626,7 +3626,7 @@ function renderCompactPlan(){
   };
   return '<div id="pulso-plan-block-'+E(b.id)+'" class="agenda-entry'+(!entries.length?' agenda-block-empty':'')+'" style="--agenda-tone:'+tones[i]+'"><div class="agenda-rail" aria-label="'+E(b.start+' a '+b.end)+'"><span class="agenda-start">'+E(b.start)+'</span><span class="agenda-end">'+E(b.end)+'</span></div><section class="pulso-zen-group block-card" data-block-card="'+E(b.id)+'"><div class="pulso-zen-group-head"><div class="agenda-block-name"><strong>'+(i+1)+' '+E(b.title)+'</strong></div><div class="agenda-block-stats"><small>'+complete+'/'+entries.length+'</small><div class="agenda-block-meter" aria-label="Progreso del bloque"><i style="width:'+(entries.length?100*complete/entries.length:0)+'%"></i></div></div><button type="button" class="pulso-zen-add" data-action="newTaskBlock" data-block="'+E(b.id)+'" title="Añadir tarea" aria-label="Añadir tarea a '+E(b.title)+'">＋</button></div><details class="pulso-block-details" data-block-detail="'+E(b.id)+'" '+(isOpen?'open':'')+'><summary>'+(isOpen?'Ocultar actividades':'Ver actividades')+' · '+entries.length+'</summary>'+occasions(b.id)+'<div class="agenda-lanes">'+lane('office','Oficina','Tareas de escritorio')+lane('movement','Movimiento','Actividad física / movilidad')+'</div></details></section></div>';
  });
- return dayGoal(day)+'<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><button type="button" class="btn small" id="compact-hide-done" aria-pressed="'+hide+'">'+(hide?'Mostrar completadas':'Ocultar completadas')+'</button><button type="button" class="btn small" data-alarm-open>'+ic('bell',16)+' Alarmas</button><button type="button" class="btn small" data-plan-warning data-alarm-warning hidden>Activar sonido</button><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>' +occasionPanel(records)+renderAgendaJump()+'<div class="pulso-block-controls"><button class="btn small" type="button" data-blocks-all="open">Ver todos los bloques</button> <button class="btn small" type="button" data-blocks-all="close">Contraer bloques</button></div><div class="pulso-zen-groups agenda-timeline">'+occasions('early','Madrugada · 00:00 – 08:00')+sections.join('')+occasions('unknown','Actividades ocasionales sin hora')+'</div>';
+ return dayGoal(day)+breakPanel()+'<div class="pulso-zen-top agenda-overview"><div><div class="agenda-day">'+E(fmtDate(ui.date))+'</div><h2 class="agenda-heading">'+(ui.date===nowDate()?'Mi agenda de hoy':'Mi agenda')+'</h2><div class="pulso-zen-progress">'+done+' de '+all.length+' actividades completadas</div></div><div class="pulso-zen-top-actions"><button type="button" class="btn small" id="compact-hide-done" aria-pressed="'+hide+'">'+(hide?'Mostrar completadas':'Ocultar completadas')+'</button><button type="button" class="btn small" data-alarm-open>'+ic('bell',16)+' Alarmas</button><button type="button" class="btn small" data-plan-warning data-alarm-warning hidden>Activar sonido</button><button type="button" class="btn small" data-action="pulsoImport">Importar tareas</button><button type="button" class="btn primary small" data-action="newTask">＋ Nueva tarea</button></div><div class="agenda-overall-meter" aria-label="Progreso diario"><i style="width:'+(all.length?100*done/all.length:0)+'%"></i></div></div>' +occasionPanel(records)+renderAgendaJump()+'<div class="pulso-block-controls"><button class="btn small" type="button" data-blocks-all="open">Ver todos los bloques</button> <button class="btn small" type="button" data-blocks-all="close">Contraer bloques</button></div><div class="pulso-zen-groups agenda-timeline">'+occasions('early','Madrugada · 00:00 – 08:00')+sections.join('')+occasions('unknown','Actividades ocasionales sin hora')+'</div>';
 }
 function showBusyTimer(){
  paintActiveSessions();
@@ -4118,6 +4118,45 @@ renderTime=function(){
  const bars=days.map(d=>'<div class="analysis-day"><div class="analysis-stack" title="'+E(fmtShort(d.date))+': '+dur(d.measured)+' medidos, '+dur(d.estimated)+' estimados"><span style="height:'+(100*d.estimated/max)+'%" class="analysis-est"></span><span style="height:'+(100*d.measured/max)+'%" class="analysis-real"></span></div><small>'+E(fmtShort(d.date))+'</small><small>'+dur(d.measured+d.estimated)+'</small></div>').join('');
  return '<section class="card pulso-analysis"><h2>Últimos 7 días</h2><p class="tagline">Tiempo productivo registrado y estimado hasta la fecha elegida.</p><div class="analysis-bars">'+bars+'</div><p class="tagline">● Medido o registrado　<span class="analysis-key">● Estimado por tareas completadas</span></p></section>'+originalTimeView();
 };
+
+function workClockKeys(){
+ return ['timer','stopwatch'].map(k=>db[k]).filter(t=>t?.running&&!t.isBreak&&(t.taskId||t.occasion))
+  .map(t=>String(t.taskId||t.occasion?.id)+'/'+String(t.stepId||''));
+}
+function trackWorkStreak(){
+ const now=Date.now(),keys=workClockKeys(),w=db.workStreak||(db.workStreak={seconds:0,count:0,active:[],lastAt:now,lastEnd:0,lastKeys:[]});
+ const old=Array.isArray(w.active)?w.active:[],last=Number(w.lastAt)||now;
+ if(old.length&&now>=last)w.seconds=num(w.seconds)+(now-last)/1000;
+ if(old.length&&!keys.length){w.lastEnd=now;w.lastKeys=old;}
+ if(!old.length&&keys.length&&w.lastEnd&&now-w.lastEnd>90000){w.seconds=0;w.count=0;w.lastKeys=[];w.notified=false;}
+ const previous=old.length?old:(now-w.lastEnd<=90000?w.lastKeys||[]:[]);
+ for(const key of keys)if(!previous.includes(key))w.count=num(w.count)+1;
+ w.active=keys;w.lastAt=now;
+}
+function streakSeconds(){
+ const w=db.workStreak;if(!w)return 0;
+ return Math.max(0,num(w.seconds)+(w.active?.length?Math.max(0,Date.now()-num(w.lastAt))/1000:0));
+}
+function breakPanel(){
+ return '<section class="card break-panel"><div><strong>☕ Descanso</strong><div id="break-status" aria-live="polite"></div></div><div class="break-actions"><button class="btn small" type="button" data-break="5">5 min</button><button class="btn small" type="button" data-break="10">10 min</button><button class="btn small" type="button" data-break="15">15 min</button><button class="btn small" type="button" data-break-end hidden>Terminar descanso</button></div><small>La racha suma tiempo medido en actividades. Una pausa de hasta 1:30 conserva la racha.</small></section>';
+}
+function paintBreakPanel(){
+ const status=document.getElementById('break-status');if(!status)return;
+ const w=db.workStreak,sec=streakSeconds(),rest=db.timer?.isBreak;
+ status.textContent=rest?'Descanso · '+clockFmt(Math.max(0,num(db.timer.goalSeconds)-timerElapsed()))+' restantes':
+ 'Racha · '+clockFmt(sec)+' · '+num(w?.count)+' actividades'+(sec>=3000?' · ¡Tómate un descanso!':sec>=2700?' · Puedes tomar un descanso':'');
+ document.querySelectorAll('[data-break]').forEach(b=>b.hidden=!!rest);
+ const end=document.querySelector('[data-break-end]');if(end)end.hidden=!rest;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-break],[data-break-end]');if(!b)return;
+ if(b.hasAttribute('data-break-end')){if(db.timer?.isBreak){stopPlanSound();releasePulsoSession('timer');}return;}
+ const minutes=Number(b.dataset.break);
+ if(db.timer||db.stopwatch?.running){toast('Guarda o pausa tus relojes de actividad antes de descansar. El temporizador debe estar libre.');return;}
+ if(startLinkedClock('timer',{title:'Descanso',area:'Descanso',isBreak:true},minutes*60)){
+  db.workStreak={seconds:0,count:0,active:[],lastAt:Date.now(),lastEnd:0,lastKeys:[]};save();showActivityClock();render();
+ }
+});
 render();
 startPlanAlarms();
 refreshAgendaDay();
