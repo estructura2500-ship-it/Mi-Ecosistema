@@ -255,7 +255,7 @@ public class ClockService extends Service{
   b.setContentDescription(description);b.setTooltipText(description);b.setOnClickListener(v->action.run());return b;
  }
  void topAction(LinearLayout row,Button b){
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(48));p.leftMargin=dp(5);row.addView(b,p);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(38),dp(44));p.leftMargin=dp(3);row.addView(b,p);
  }
  void action(LinearLayout row,Button b){
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);
