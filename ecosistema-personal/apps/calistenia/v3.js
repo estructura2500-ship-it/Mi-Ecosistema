@@ -167,7 +167,7 @@ function undoSet(){const s=state.activeSession;if(!s)return;for(let j=Math.min(s
 /* Catálogo compacto y árbol de progresión */
 function status(id){return state.progress[id]?.status||"pendiente";}
 function skillMarks(id){let marks=[];const p=state.progress[id]||{};
-for(const x of p.history||[]){if(x.v!=null)marks.push({reps:x.unit==="s"?0:num(x.v),seconds:x.unit==="s"?num(x.v):0,at:x.date||"",source:"registro previo"});}
+for(const x of p.history||[]){if(x.v==null)continue;const duplicatedByMigratedSession=x.source==="routine"&&statsSessions().some(s=>s.source==="catálogo anterior"&&sessionDay(s)===String(x.date||"").slice(0,10)&&(s.lines||[]).some(l=>l.skillId===id&&(l.series||[]).some(z=>(x.unit==="s"?num(z.seconds):num(z.reps))===num(x.v))));if(duplicatedByMigratedSession)continue;marks.push({reps:x.unit==="s"?0:num(x.v),seconds:x.unit==="s"?num(x.v):0,at:x.date||"",source:"registro previo"});}
 for(const s of state.sessions){for(const line of s.lines||[]){if(line.skillId===id)for(const z of line.series||[])marks.push({...z,source:s.name,at:s.date||z.at});}}
 return marks.sort((a,b)=>String(a.at).localeCompare(String(b.at)));}
 function skillCard(s){const st=status(s.id),marks=skillMarks(s.id),bestR=Math.max(0,...marks.map(x=>num(x.reps))),bestS=Math.max(0,...marks.map(x=>num(x.seconds))),next=s.siguientes||[],from=s.anterior||s.prev;
@@ -195,7 +195,7 @@ return '<svg class="chart" viewBox="0 0 550 185" role="img" aria-label="Gráfica
 function meanWeight7(){let now=new Date(),arr=(state.weightLog||[]).filter(x=>x.weight!=""&&x.weight!=null&&Number.isFinite(Number(x.weight))&&new Date(x.date+"T12:00:00")>=new Date(now.getTime()-7*86400000));if(!arr.length)return null;return (arr.reduce((a,x)=>a+num(x.weight),0)/arr.length).toFixed(1);}
 function compareTests(last,prev){if(!prev)return "Primera medición de referencia.";if(last.skillId!==prev.skillId||last.variant!==prev.variant||last.unit!==prev.unit)return "No comparable: variante o unidad diferente";if(Math.abs(num(last.load)-num(prev.load))>.25)return "No comparable: cambió el lastre";if(Math.abs(num(last.rest)-num(prev.rest))>15)return "No comparable: cambió el descanso previo";if(Math.abs(num(last.rir)-num(prev.rir))>1)return "No comparable: cambió el RIR";if(last.quality!=="limpia"||prev.quality!=="limpia")return "No comparable: técnica no controlada";return "Comparable: marca "+(num(last.value)-num(prev.value)>=0?"+":"")+(num(last.value)-num(prev.value)).toFixed(1)+(last.unit==="s"?" s":" reps");}
 function testInfo(){const latest=state.tests.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));const history=latest.slice(0,5);return history;}
-function progressInsights(){let ins=[],last2=state.sessions.slice(-2);if(last2.length>=2&&last2[1].energy!=null&&num(last2[1].energy)<3)ins.push("La última sesión se registró con energía baja. Una sesión floja no demuestra una pérdida de fuerza.");
+function progressInsights(){let ins=[],last2=statsSessions().slice(-2);if(last2.length>=2&&last2[1].energy!=null&&num(last2[1].energy)<3)ins.push("La última sesión se registró con energía baja. Una sesión floja no demuestra una pérdida de fuerza.");
 const sore=state.sessions.slice(-2).filter(s=>s.lines.some(x=>x.series.some(z=>num(z.pain)>=5))).length;
 if(sore>=2)ins.push("Se registraron molestias importantes en dos sesiones recientes. Reduce la exigencia, considera una variante más fácil y consulta a un profesional si persisten o empeoran.");
 const lastMonth=monthlySessions();if(lastMonth.length)ins.push("Completaste "+lastMonth.length+" sesión(es) este mes; promedio de "+weeklyMean()+" por semana en los últimos 28 días.");
@@ -206,7 +206,7 @@ function upsertDailyWeight(date,weight,origin){if(!Array.isArray(state.weightLog
 function saveWeight(){const d=$("weight-date")?.value,v=$("weight-value")?.value;
 if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")||!v||!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>400)return toast("Selecciona una fecha y un peso válido.");
 upsertDailyWeight(d,Number(v),"pesaje manual");save();renderProgress();toast("Peso guardado para "+d+".");}
-function saveTest(){const id=state.ui.insightSkill||"cali-29",valueRaw=$("test-value")?.value,value=Number(valueRaw),date=$("test-date")?.value,rirRaw=$("test-rir")?.value;
+function saveTest(){const id=document.querySelector('[data-i-select="insightSkill"]')?.value||state.ui.insightSkill||"cali-29",valueRaw=$("test-value")?.value,value=Number(valueRaw),date=$("test-date")?.value,rirRaw=$("test-rir")?.value;
 if(!/^\d{4}-\d{2}-\d{2}$/.test(date||"")||!valueRaw||!Number.isFinite(value)||value<=0||value>10000)return toast("Ingresa fecha y una marca positiva.");
 if(rirRaw===""||!Number.isFinite(Number(rirRaw))||Number(rirRaw)<0||Number(rirRaw)>8)return toast("Ingresa un RIR de 0 a 8.");
 const bw=$("test-bodyweight")?.value,pain=$("test-pain")?.value,load=$("test-load")?.value,rest=$("test-rest")?.value;
