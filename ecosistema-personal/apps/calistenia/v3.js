@@ -225,3 +225,73 @@ if(!any)return toast("Registra al menos una medición.");state.body.push(o);save
 /* Ajustes y ayuda */
 function renderSettings(){const el=$("settings-body");if(!el)return;let last=state.lastBackupAt?new Date(state.lastBackupAt).toLocaleString("es-CO"):"Nunca";
 el.innerHTML='<div class="grid"><div><h3 class="card-title">Respaldo único</h3><p class="small muted">Incluye rutinas, ejercicios personalizados, sesiones, marcas, pruebas, medidas, progresiones y una copia de los formatos anteriores. No incluye videos adjuntos.</p><div class="toolbar"><button class="primary" data-act="backup">↓ Descargar JSON</button><button class="ghost" data-act="import">↑ Restaurar</button></div><p class="small muted">Última copia: <strong>'+h(last)+'</strong></p></div><div><h3 class="card-title">Preferencias</h3><div class="field"><label>Objetivo de sesiones semanales</label><input id="weekly-goal" type="number" min="1" max="7" value="'+h(state.ui.weeklyGoal)+'"></div><p class="small muted">Los datos de esta versión se guardan en este navegador. No hay sincronización entre dispositivos garantizada todavía.</p></div></div><hr class="separator"><div class="help"><h3>Cómo usar Calistenia</h3><p>Hoy: abre tu próxima rutina. Entrenar: prepara el cuerpo, completa cada serie y guarda reps/RIR. Habilidades: revisa técnica y progresiones. Progreso: compara pruebas, evolución y medidas.</p><h3>El ciclo de seis semanas</h3><p>Semana 1: establece tu punto de partida y ajusta las rutinas. Semanas 2–5: aumenta gradualmente repeticiones con buena técnica y RIR parecido. Semana 6: vuelve a evaluar las marcas. Si la fatiga es alta, considera una semana más ligera antes del siguiente ciclo.</p><h3>¿Cuándo subir dificultad?</h3><p>Después de dos sesiones comparables en que todas las series alcancen el límite alto del rango, con la técnica y el RIR previstos y sin empeoramiento relevante de molestias. Es una sugerencia, no una orden.</p><h3>Datos anteriores</h3><p>La versión 3 importa una copia de las versiones anteriores cuando se abre por primera vez. Las claves antiguas permanecen intactas. El nuevo JSON también conserva instantáneas originales por seguridad.</p><p><a href="./index.html">Abrir versión clásica</a> · <a href="./progreso.html">Abrir laboratorio anterior</a></p><h3>Novedades · v3.0.0</h3><p>Cuatro pantallas, catálogo de 183 movimientos, migración de datos, rutinas unificadas, calentamientos, entrenamiento rápido, isométricos, descansos, gráficas, respaldos y seguimiento corporal.</p></div>';}
+
+/* Interacciones */
+function handleAction(e){const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,id=b.dataset.id,rid=b.dataset.rid;
+if(act==="backup")return downloadJSON();
+if(act==="import")return $("import-file").click();
+if(act==="routines")return show("entrenar");
+if(act==="resume")return show("entrenar");
+if(act==="start")return beginTraining(id);
+if(act==="add-routine")return createRoutine();
+if(act==="generator"){state.ui.generator=!state.ui.generator;renderTraining();return;}
+if(act==="generate-now")return generatePlan();
+if(act==="edit-routine"){state.ui.editorId=id;save();renderTraining();return;}
+if(act==="close-editor"){state.ui.editorId="";save();renderTraining();return;}
+if(act==="duplicate-routine"){const r=state.routines.find(x=>x.id===id);if(!r)return;const c=copy(r);c.id=uid();c.name+=" · copia";c.items.forEach(x=>x.id=uid());state.routines.push(c);state.ui.editorId=c.id;save();renderTraining();return;}
+if(act==="add-step"){const r=state.routines.find(x=>x.id===rid);if(!r)return;r.items.push(makeStep("cali-101"));save();renderTraining();return;}
+if(act==="remove-step"||act==="step-up"||act==="step-down"){const r=state.routines.find(x=>x.id===rid);if(!r)return;const i=r.items.findIndex(x=>x.id===id);if(i<0)return;if(act==="remove-step")r.items.splice(i,1);if(act==="step-up"&&i>0)[r.items[i-1],r.items[i]]=[r.items[i],r.items[i-1]];if(act==="step-down"&&i<r.items.length-1)[r.items[i+1],r.items[i]]=[r.items[i],r.items[i+1]];save();renderTraining();return;}
+if(act==="delete-routine"){const r=state.routines.find(x=>x.id===rid);if(!r||!confirm("¿Eliminar la rutina '"+r.name+"'? Su historial de sesiones no se borrará."))return;state.routines=state.routines.filter(x=>x.id!==rid);state.ui.editorId="";save();renderTraining();return;}
+if(act==="warm-done"){state.activeSession.phase="workout";save();renderTraining();return;}
+if(act==="cancel-workout"){if(!confirm("¿Cancelar esta preparación sin iniciar?"))return;state.activeSession=null;save();renderTraining();return;}
+if(act==="dec-reps"||act==="inc-reps"){const input=$("reps-now");input.value=Math.max(0,num(input.value)+(act==="inc-reps"?1:-1));return;}
+if(act==="dec-rir"||act==="inc-rir"){const input=$("rir-now");input.value=Math.max(0,Math.min(8,num(input.value)+(act==="inc-rir"?1:-1)));return;}
+if(act==="log-set")return registerSet();
+if(act==="repeat-last")return setFromLast();
+if(act==="undo-set")return undoSet();
+if(act==="finish-partial"){if(!confirm("¿Finalizar y guardar esta sesión como parcial?"))return;return finishWorkout(false);}
+if(act==="skip-rest"){state.activeSession.restUntil=0;restAlerted=true;save();refreshTimers();return;}
+if(act==="toggle-detail"){trainingMode=trainingMode==="quick"?"detailed":"quick";const detail=document.querySelector(".detailbox");if(detail)detail.open=trainingMode==="detailed";b.textContent=trainingMode==="quick"?"Modo detallado":"Modo rápido";return;}
+if(act==="substitute")return showSubstitution();
+if(act==="close-substitute"){$("substitute-box").innerHTML="";return;}
+if(act==="apply-sub"){const val=$("sub-select")?.value,l=getCurrentLine();if(!val||!l)return;if(l.series.length)return toast("Sustituye antes de empezar las series de este ejercicio.");l.skillId=val;l.variant=skill(val).name;l.unit=skill(val).unit==="s"?"s":"rep";iso=null;save();renderWorkout();toast("Sustitución aplicada solo a esta sesión.");return;}
+if(act==="iso-mode"){iso.mode=iso.mode==="countdown"?"stopwatch":"countdown";iso.elapsed=0;iso.running=false;renderWorkout();return;}
+if(act==="iso-toggle"){if(iso.running){iso.elapsed+=Date.now()-iso.start;iso.running=false;}else{iso.start=Date.now();iso.running=true;}renderWorkout();return;}
+if(act==="iso-reset"){iso.elapsed=0;iso.running=false;renderWorkout();return;}
+if(act==="iso-stop"){if(iso.running){iso.elapsed+=Date.now()-iso.start;iso.running=false;}const seconds=Math.max(0,Math.round(Math.min(iso.elapsed,3600000)/100)/10);$("reps-now").value=seconds;renderWorkout();$("reps-now").value=seconds;toast(seconds+" segundos preparados para guardar.");return;}
+if(act==="more-skills"){skillsLimit+=30;renderSkills();return;}
+if(act==="skill-details"){const el=$("skill-extra-"+id);if(el)el.classList.toggle("hidden");return;}
+if(act==="add-from-skill")return addSkillToRoutine(id);
+if(act==="skill-note"){const p=state.progress[id]??={status:"pendiente",history:[]};const note=prompt("Nota personal sobre "+skill(id).name,p.note||"");if(note===null)return;p.note=note.slice(0,2000);save();renderSkills();return;}
+if(act==="skill-video")return editVideo(id);
+if(act==="save-test")return saveTest();
+if(act==="save-body")return saveBody();
+}
+function handleInput(e){const t=e.target;if(t.dataset.rfield){const r=state.routines.find(x=>x.id===t.dataset.rid);if(r){r[t.dataset.rfield]=t.value;save();}return;}
+if(t.dataset.sfield){const r=state.routines.find(x=>x.id===t.dataset.rid),st=r?.items.find(x=>x.id===t.dataset.stepid);if(!st)return;st[t.dataset.sfield]=["skillId","unit"].includes(t.dataset.sfield)?t.value:num(t.value);if(st.low>st.high)st.high=st.low;if(t.dataset.sfield==="skillId"){st.variant=skill(st.skillId).name;st.unit=skill(st.skillId).unit==="s"?"s":"rep";}save();if(t.dataset.sfield==="skillId")renderTraining();return;}
+if(t.dataset.warm&&state.activeSession){state.activeSession.warmupDone[t.dataset.warm]=t.checked;save();return;}
+if(t.dataset.skillstate){state.progress[t.dataset.skillstate]??={history:[]};state.progress[t.dataset.skillstate].status=t.value;save();renderSkills();return;}
+if(t.id==="weekly-goal"){state.ui.weeklyGoal=Math.max(1,Math.min(7,num(t.value,4)));save();renderHome();return;}
+}
+function setup(){document.querySelectorAll("[data-nav]").forEach(x=>x.addEventListener("click",()=>show(x.dataset.nav)));
+document.addEventListener("click",handleAction);
+document.addEventListener("change",handleInput);
+$("skill-search").addEventListener("input",()=>{skillsLimit=30;renderSkills();});
+$("skill-filter").addEventListener("change",()=>{skillsLimit=30;renderSkills();});
+$("skill-status-filter").addEventListener("change",()=>{skillsLimit=30;renderSkills();});
+$("add-skill").addEventListener("click",addSkill);
+$("quick-backup").addEventListener("click",downloadJSON);
+$("open-settings").addEventListener("click",()=>{const panel=$("settings-panel");panel.classList.toggle("hidden");renderSettings();if(!panel.classList.contains("hidden"))panel.scrollIntoView({block:"start",behavior:"smooth"});});
+$("import-file").addEventListener("change",async e=>{const f=e.target.files?.[0];e.target.value="";if(!f)return;try{const data=JSON.parse(await f.text());if(data.schemaVersion!==3||!data.data||!Array.isArray(data.data.routines))return toast("El archivo no es un respaldo completo de Calistenia 3.0.");if(!confirm("¿Restaurar este respaldo? Reemplazará el estado de Calistenia 3.0 en este navegador. Los datos de versiones anteriores permanecerán intactos."))return;state=normalizeState(data.data);save();renderSettings();show("hoy");toast("Respaldo restaurado.");}catch(err){toast("No se pudo leer el respaldo JSON.");}});
+timerId=setInterval(()=>{if(!state?.activeSession)return;const s=state.activeSession;if(s.restUntil&&Date.now()>=s.restUntil&&!restAlerted){restAlerted=true;s.restUntil=0;save();playBell();toast("¡Descanso terminado!");}if(view==="entrenar"&&s.phase==="workout")refreshTimers();},300);
+}
+async function init(){try{const resp=await fetch("./catalogo-v3.json",{cache:"no-store"});if(!resp.ok)throw Error("El catálogo respondió "+resp.status);catalog=await resp.json();if(!Array.isArray(catalog)||catalog.length<183)throw Error("Catálogo incompleto");}
+catch(err){$("welcome").innerHTML='<div class="message warn">No se pudo cargar el catálogo de ejercicios. Comprueba la conexión y recarga la página. '+h(err.message)+'</div>';return;}
+const stored=getSaved(KEY);state=stored&&stored.schemaVersion>=3?normalizeState(stored):migrate();
+if(!state.routines.length)state.routines=initialRoutines();
+if(!stored){try{save();}catch(err){console.warn(err);}}
+for(const [k,v] of Object.entries(cats)){const o=document.createElement("option");o.value=k;o.textContent=v;$("skill-filter").appendChild(o);}
+setup();show("hoy");renderSettings();
+}
+init();
+})();
