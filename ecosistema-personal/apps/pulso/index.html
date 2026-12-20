@@ -2416,12 +2416,13 @@ function publishPulsoStateV2(objectiveEdit=null){
  if(window.EcosistemaCloud?.accessAllowed?.()!==true){try{window.postMessage({source:'PULSO_APP_TIMER_V2',state:{version:2,timer:null,stopwatch:null,tasks:[],locked:true}},location.origin)}catch(e){}return;}
  const summarize=(t,kind)=>t?{kind,title:String(t.title||(kind==='timer'?'Temporizador':'Cronómetro general')),
  running:!!t.running,elapsed:num(t.elapsed),startedAt:num(t.startedAt),goalSeconds:kind==='timer'?num(t.goalSeconds):0,
- taskId:floatingTaskId(t),area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
+ taskId:floatingTaskId(t),stamp:pulsoClockStamp(t),area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
  const state={version:2,skyMode:skyMode(),tone:document.documentElement.dataset.tone,date:nowDate(),sessionView:db.settings.sessionView||'timer',
  timer:summarize(db.timer,'timer'),stopwatch:summarize(db.stopwatch,'stopwatch'),
  tasks:[...new Set([nowDate(),db.timer?.date].filter(Boolean))].flatMap(date=>dayTasks(date).filter(t=>date===nowDate()||t.id===db.timer?.taskId).flatMap(timerChoices).map(t=>({id:t.id,date,title:t.title,objective:String(t.objective||''),steps:pulsoTaskSteps(t),area:t.area,estimate:num(t.estimate),done:!!t.done,required:!!t.required})))};
  if(objectiveEdit)state.objectiveEdit=objectiveEdit;
  try{window.postMessage({source:'PULSO_APP_TIMER_V2',state},location.origin)}catch(e){}
+ return state;
 }
 /* Optional native always-on-top picture-in-picture window (desktop browsers supporting Document PiP).
    The PULSO tab remains open; no task data is sent to an additional service. */
@@ -3420,8 +3421,9 @@ function executePulsoClockCommand(c){
   }else if(action==='finish-session'||action==='release-session'){
    // The floating save button saves real time and releases the clock without
    // depending on a hidden form in a background browser tab.
-   ok=releasePulsoSession(kind);
-   if(!ok)error='Cierra el diálogo de PULSO y vuelve a guardar.';
+   if(c.expectedClock&&c.expectedClock!==pulsoClockStamp(t))error='El reloj cambió. Comprueba la actividad y vuelve a guardar.';
+   else{ok=releasePulsoSession(kind);
+    if(!ok)error='Cierra el diálogo de PULSO y vuelve a guardar.';}
   }else if(action==='restart-session'||action==='discard-session'){
    if(c.confirmed===true&&c.expectedClock!==pulsoClockStamp(t)){error='El reloj cambió desde que abriste el menú. Comprueba su estado y vuelve a confirmar.';}
    else if(c.confirmed!==true&&document.hidden){error='Abre PULSO para confirmar esta acción o actualiza la extensión.';}
@@ -3434,7 +3436,7 @@ function executePulsoClockCommand(c){
  }catch(e){error='No se pudo aplicar el comando. Comprueba el reloj en PULSO.';}
  const result={requestId:id,ok,error:ok?'':error||'No se pudo guardar el cambio.'};
  if(id){pulsoClockReplies.set(id,result);if(pulsoClockReplies.size>100)pulsoClockReplies.delete(pulsoClockReplies.keys().next().value);}
- publishPulsoStateV2(result);return result;
+ const freshState=publishPulsoStateV2(result);if(freshState)result.state={...freshState,objectiveEdit:undefined};return result;
 }
 window.PulsoClockCommand=executePulsoClockCommand;
 

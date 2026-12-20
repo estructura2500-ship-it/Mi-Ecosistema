@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
  boolean resumed=false, ready=false, requestedOverlay=false;
  long overlayRequestUntil=0;
  boolean clockCommandPending=false;
+ long clockStateGeneration=0;
  String commandToken="",planToken="";
  static String clockFeedback="";
  static long clockFeedbackAt=0;
@@ -80,7 +81,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
   updates=new UpdateManager(this);
-  web.loadUrl(URL+"?view=plan&controls=7");handler.post(poll);
+  web.loadUrl(URL+"?view=plan&controls=8");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
@@ -130,7 +131,8 @@ public class MainActivity extends Activity {
   paintAppearance();
   if(ready&&trusted(web.getUrl())&&(resumed||ClockService.running)&&(updates==null||!updates.isRequired())&&!clockCommandPending){
    alarmStatus();installListener();
-   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;paintAppearance();stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());
+   final long pollGeneration=clockStateGeneration;
+   web.evaluateJavascript("JSON.stringify(window.__pulsoNativeState||null)",raw->{if(pollGeneration!=clockStateGeneration||clockCommandPending)return;try{Object x=new JSONTokener(raw).nextValue();if(x instanceof String){Object y=new JSONTokener((String)x).nextValue();if(y instanceof JSONObject){state=(JSONObject)y;paintAppearance();stateAt=SystemClock.elapsedRealtime();if(state.optBoolean("locked",false)&&ClockService.running)stopService(new Intent(MainActivity.this,ClockService.class));consumeIntent(getIntent());
     if(overlayRequestUntil>stateAt&&resumed&&ready&&trusted(web.getUrl())&&(state.optJSONObject("timer")!=null||state.optJSONObject("stopwatch")!=null)){
      overlayRequestUntil=0;
      if(!ClockService.running&&!requestedOverlay&&!state.optBoolean("locked",false))overlay();
@@ -198,11 +200,20 @@ public class MainActivity extends Activity {
   try{
    String token=java.util.UUID.randomUUID().toString();
    JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action",action).put("kind",kind).put("minutes",minutes).put("requestId",token);
-   commandToken=token;clockCommandPending=true;feedback("");
+   if("release-session".equals(action)||"finish-session".equals(action)){
+    JSONObject activeClock=state.optJSONObject(kind);
+    if(activeClock==null){feedback("No hay un reloj activo para guardar.");return true;}
+    cmd.put("expectedClock",activeClock.optString("stamp"));
+   }
+   commandToken=token;clockCommandPending=true;clockStateGeneration++;feedback("");
    web.evaluateJavascript("(function(){if(typeof window.PulsoClockCommand!=='function')return {ok:false,error:'Actualiza la página de PULSO.'};return window.PulsoClockCommand("+cmd.toString()+");})()",raw->{
     if(!token.equals(commandToken))return;
     commandToken="";clockCommandPending=false;
-    try{JSONObject reply=new JSONObject(raw);if(!reply.optBoolean("ok"))feedback(reply.optString("error","No se confirmó el cambio."));else {feedback("");installListener();}}
+    try{JSONObject reply=new JSONObject(raw);JSONObject updated=reply.optJSONObject("state");
+     if(updated!=null){state=updated;stateAt=SystemClock.elapsedRealtime();paintAppearance();}
+     if(!reply.optBoolean("ok"))feedback(reply.optString("error","No se confirmó el cambio."));
+     else {feedback(("release-session".equals(action)||"finish-session".equals(action))?"Tiempo guardado":"");}
+     installListener();}
     catch(Exception e){feedback("No se confirmó el cambio. Abre PULSO y comprueba el reloj.");}
    });
    handler.postDelayed(()->{if(token.equals(commandToken)){commandToken="";clockCommandPending=false;feedback("Sin confirmación. Abre PULSO y comprueba el reloj antes de repetir.");}},12000);
