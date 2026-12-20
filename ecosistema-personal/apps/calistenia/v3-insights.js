@@ -68,7 +68,7 @@ function strengthSection(state,catalog,sessions){let ui=state.ui,mode=ui.strengt
 let controls='<div class="ins-controls"><label>Mostrar '+select("strengthMode",[["exercise","Ejercicios"],["routine","Rutinas"],["tests","Pruebas"]],mode)+'</label><label>Periodo '+select("insightRange",dateRangeOptions(),ui.insightRange||"90")+'</label></div>';
 let inner="",eligible=sessions.filter(s=>withinDays(s.date,ui.insightRange||"90"));
 if(mode==="routine"){const routines=state.routines||[],rid=ui.insightRoutine&&routines.some(x=>x.id===ui.insightRoutine)?ui.insightRoutine:routines[0]?.id,metric=ui.routineMetric||"volume";
-let chosen=eligible.filter(x=>x.routineId===rid),points=chosen.map((s,i)=>{const sets=(s.lines||[]).flatMap(l=>l.unit==="s"?[]:l.series||[]);
+let chosen=eligible.filter(x=>x.routineId===rid).sort((a,b)=>day(a.date).localeCompare(day(b.date))),points=chosen.map((s,i)=>{const sets=(s.lines||[]).flatMap(l=>l.unit==="s"?[]:l.series||[]);
 let value=metric==="sets"?(s.lines||[]).reduce((n,l)=>n+(l.series||[]).length,0):metric==="retention"?null:sets.reduce((n,z)=>n+N(z.reps),0);
 if(metric==="retention"){const ratios=[];for(const l of s.lines||[]){if(l.unit==="s"||l.series.length<2)continue;const first=N(l.series[0].reps),last=N(l.series.at(-1).reps);if(first>0)ratios.push(100*last/first);}value=avg(ratios);}
 const p={date:day(s.date),value,link:i===0};if(i>0){const prior=chosen[i-1],a=s.lines||[],b=prior.lines||[];p.link=a.length===b.length&&a.every((l,j)=>contextComparison(l,b[j],s,prior).ok);}return p;}).filter(p=>p.value!==null);
@@ -80,6 +80,20 @@ else if(mode==="tests"){const all=(state.tests||[]).filter(x=>withinDays(x.date,
 const selected=withId.filter(x=>(x.variant||"Estándar")===variant).sort((a,b)=>day(a.date).localeCompare(day(b.date)));
 let pts=selected.map((t,i)=>({date:t.date,value:N(t.value),link:i===0?true:compareTests(t,selected[i-1]).ok,note:t.rir==null?"RIR no registrado":"RIR "+t.rir}));
 inner='<div class="ins-controls"><label>Ejercicio '+select("insightSkill",catalog.map(x=>[x.id,x.name]),skillId)+'</label>'+(variants.length?'<label>Variante '+select("insightVariant",variants.map(x=>[x,x]),variant)+'</label>':"")+'</div>'+frameHTML("Pruebas de fuerza · "+H(skill.name),svgChart(pts.length?pts:ui.insightDemo?samplePoints("strength"):[],{unit:selected[0]?.unit==="s"?"segundos":"repeticiones",sample:!pts.length&&!!ui.insightDemo}),"Únicamente se unen pruebas con igual unidad, variante, carga, descanso similar, esfuerzo (RIR) y técnica.");
+inner+=frameHTML("Nueva prueba de referencia",
+'<p class="ins-note">Hazla descansado y registra exactamente las condiciones. No necesitas llegar al fallo.</p><div class="ins-controls ins-measure">'+
+'<label>Fecha <input id="test-date" class="ins-select" type="date" value="'+iso(new Date())+'"></label>'+
+'<label>Variante <input id="test-variant" class="ins-select" value="'+H(variant)+'"></label>'+
+'<label>Marca <input id="test-value" class="ins-select" type="number" step="0.1" min="0" max="9999" placeholder="Reps o segundos"></label>'+
+'<label>Unidad '+select("testUnit",[["rep","Repeticiones"],["s","Segundos"]],ui.testUnit||"rep")+'</label>'+
+'<label>RIR <input id="test-rir" class="ins-select" type="number" min="0" max="8" value="2"></label>'+
+'<label>Descanso previo (s) <input id="test-rest" class="ins-select" type="number" min="0" max="3600" value="180"></label>'+
+'<label>Lastre (kg) <input id="test-load" class="ins-select" type="number" min="0" step="0.5" value="0"></label>'+
+'<label>Peso corporal (kg) <input id="test-bodyweight" class="ins-select" type="number" min="0" step="0.1" placeholder="Opcional"></label>'+
+'<label>Dolor/molestia (0–10) <input id="test-pain" class="ins-select" type="number" min="0" max="10" placeholder="Opcional"></label>'+
+'<label>Técnica <select id="test-quality" class="ins-select"><option value="limpia">Controlada y completa</option><option value="compensaciones">Con compensaciones</option><option value="incompleta">Rango incompleto</option></select></label>'+
+'</div><button class="primary" data-act="save-test">Guardar prueba</button>',
+"Elige primero el ejercicio en el filtro superior. Las pruebas aparecen en su propio historial y no se confunden con las series fatigadas de una rutina.");
 if(selected.length>=2){const last=selected.at(-1),prev=selected.at(-2),check=compareTests(last,prev);inner+=frameHTML("Última comparación",compareLabel(check)+' <strong>'+H(round(N(last.value)-N(prev.value)))+'</strong> '+H(last.unit==="s"?"segundos":"repeticiones")+(check.reasons.length?'<p class="ins-note">'+H(check.reasons.join(" · "))+'</p>':""));}
 }
 else{const id=skillId,all=eligible.filter(s=>(s.lines||[]).some(l=>l.skillId===id&&l.series?.length)),variants=[...new Set(all.flatMap(s=>(s.lines||[]).filter(l=>l.skillId===id&&l.series?.length).map(l=>l.variant||"Sin variante")))],variant=ui.insightVariant&&variants.includes(ui.insightVariant)?ui.insightVariant:variants[0]||"";
@@ -93,7 +107,7 @@ frameHTML(H(skill.name),svgChart(pts.length?pts:ui.insightDemo?samplePoints("str
 if(check){inner+=frameHTML("Últimas dos sesiones",compareLabel(check)+'<p class="ins-note">'+H(check.reasons.length?check.reasons.join(" · "):check.cautions.length?check.cautions.join(" · "):"Misma variante, serie, descanso, lastre y RIR comparable.")+'</p><div class="ins-row"><span>Última primera serie</span><strong>'+H(last.l.unit==="s"?round(N(last.l.series[0].seconds))+" s":round(N(last.l.series[0].reps))+" reps")+'</strong></div>');}
 if(last&&!isometric&&finite(last.s.weight))inner+='<p class="ins-note">Masa corporal + lastre registrado: '+round(N(last.s.weight)+N(last.l.load))+' kg. No equivale a la carga mecánica real del movimiento.</p>';
 }
-return controls+inner+samplePrompt(ui);}
+return controls+((ui.insightDemo&&!eligible.length&&mode!=="tests")||(ui.insightDemo&&mode==="tests"&&!(state.tests||[]).length)?sampleFlag():"")+inner+samplePrompt(ui);}
 function activitySection(state,sessions){const ui=state.ui,now=new Date(),target=N(ui.weeklyGoal,4);let month=String(ui.activityMonth||iso(now).slice(0,7));if(!/^\d{4}-\d{2}$/.test(month))month=iso(now).slice(0,7);
 const [yy,mm]=month.split("-").map(Number),start=new Date(yy,mm-1,1),lastDay=new Date(yy,mm,0).getDate(),offset=(start.getDay()+6)%7,counts=new Map();
 for(const s of sessions){const k=day(s.date);counts.set(k,(counts.get(k)||0)+1);}
@@ -126,7 +140,7 @@ const comparisons=frameHTML("Físico y rendimiento: dos tendencias, sin confundi
 (enough?'<div class="ins-grid"><div><p class="ins-note">'+H(options.find(([k])=>k===metric)?.[1]||"Medida")+'</p>'+svgChart(bodyCompare.slice(-10),{unit:metric==="weight"?"kg":"cm"})+'</div><div><p class="ins-note">Primera serie de '+H(catalog.find(x=>x.id===sid)?.name||sid)+'</p>'+svgChart(withSkill.slice(-10),{unit:"reps / segundos"})+'</div></div>':'<div class="ins-empty">Necesitas al menos dos medidas y dos sesiones de este ejercicio para explorar ambas tendencias.</div>'),
 "Las escalas son diferentes. Dos tendencias simultáneas no demuestran que una cause la otra.");
 const form2=frameHTML("Registrar medidas corporales",'<div class="ins-controls ins-measure">'+[["chest","Pecho"],["arm","Brazo"],["thigh","Muslo"],["waist","Cintura"]].map(([k,n])=>'<label>'+n+' (cm)<input class="ins-select" id="measure-'+k+'" type="number" step="0.1" min="0" max="300" placeholder="—"></label>').join("")+'<label>Peso (kg)<input class="ins-select" id="measure-weight" type="number" step="0.1" min="0" max="400" placeholder="—"></label></div><div class="ins-controls"><label>Fecha <input class="ins-select" id="measure-date" type="date" value="'+iso(new Date())+'"></label><label class="ins-grow">Notas o referencia de fotos <input class="ins-select" id="measure-notes" placeholder="Fotos privadas, mismo lugar y postura"></label><button class="primary" data-act="save-body">Guardar medidas</button></div>');
-return input+'<div class="ins-grid">'+bodyGraph+form+'</div>'+comparisons+form2+samplePrompt(ui);}
+return input+(!rows.length&&ui.insightDemo?sampleFlag():"")+'<div class="ins-grid">'+bodyGraph+form+'</div>'+comparisons+form2+samplePrompt(ui);}
 function skillsSection(state,catalog,sessions){const progress=state.progress||{},mastered=Object.entries(progress).filter(([id,p])=>p.status==="dominado"),practice=Object.entries(progress).filter(([id,p])=>p.status==="practica"),total=mastered.length+practice.length;
 let lastTitles=mastered.slice(-12).map(([id])=>catalog.find(s=>s.id===id)?.name||id),top=catalog.filter(x=>mastered.some(([id])=>id===x.id)).slice(-8);
 let achievements=[["Primera sesión",sessions.length>=1],["10 sesiones",sessions.length>=10],["Primera prueba",state.tests?.length>=1],["Primera habilidad dominada",mastered.length>=1]];
