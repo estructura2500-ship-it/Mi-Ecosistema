@@ -66,12 +66,13 @@ function sampleFlag(){return '<div class="ins-sample-flag">EJEMPLO · DATOS FICT
 function compareLabel(obj){return '<span class="ins-status '+(obj?.ok?"ins-good":"ins-warn")+'">'+H(obj?.status||"Sin referencia")+'</span>';}
 function strengthSection(state,catalog,sessions){let ui=state.ui,mode=ui.strengthMode||"exercise",skillId=defaultExercise(sessions,catalog,state),skill=catalog.find(x=>x.id===skillId)||catalog[0]||{name:"Ejercicio",id:""};
 let controls='<div class="ins-controls"><label>Mostrar '+select("strengthMode",[["exercise","Ejercicios"],["routine","Rutinas"],["tests","Pruebas"]],mode)+'</label><label>Periodo '+select("insightRange",dateRangeOptions(),ui.insightRange||"90")+'</label></div>';
-let inner="",eligible=sessions.filter(s=>withinDays(s.date,ui.insightRange||"90"));
+let inner="",usedSample=false,eligible=sessions.filter(s=>withinDays(s.date,ui.insightRange||"90"));
 if(mode==="routine"){const routines=state.routines||[],rid=ui.insightRoutine&&routines.some(x=>x.id===ui.insightRoutine)?ui.insightRoutine:routines[0]?.id,metric=ui.routineMetric||"volume";
 let chosen=eligible.filter(x=>x.routineId===rid).sort((a,b)=>day(a.date).localeCompare(day(b.date))),points=chosen.map((s,i)=>{const sets=(s.lines||[]).flatMap(l=>l.unit==="s"?[]:l.series||[]);
 let value=metric==="sets"?(s.lines||[]).reduce((n,l)=>n+(l.series||[]).length,0):metric==="retention"?null:sets.reduce((n,z)=>n+N(z.reps),0);
 if(metric==="retention"){const ratios=[];for(const l of s.lines||[]){if(l.unit==="s"||l.series.length<2)continue;const first=N(l.series[0].reps),last=N(l.series.at(-1).reps);if(first>0)ratios.push(100*last/first);}value=avg(ratios);}
 const p={date:day(s.date),value,link:i===0};if(i>0){const prior=chosen[i-1],a=s.lines||[],b=prior.lines||[];p.link=a.length===b.length&&a.every((l,j)=>contextComparison(l,b[j],s,prior).ok);}return p;}).filter(p=>p.value!==null);
+usedSample=!points.length&&!!ui.insightDemo;
 let pick=select("insightRoutine",routines.map(x=>[x.id,x.name]),rid||"");let met=select("routineMetric",[["volume","Repeticiones"],["sets","Series realizadas"],["retention","Retención entre series (%)"]],metric);
 inner='<div class="ins-controls"><label>Rutina '+pick+'</label><label>Métrica '+met+'</label></div>'+frameHTML("Rendimiento de la rutina",svgChart(points.length?points:ui.insightDemo?samplePoints("routine"):[],{unit:metric==="volume"?"reps":metric==="sets"?"series":"%",sample:!points.length&&!!ui.insightDemo}),"Los cambios de ejercicios, descansos, técnica o volumen rompen la línea entre sesiones. La retención compara la última y la primera serie, pero no mide directamente fuerza máxima.");
 if(chosen.length>=2){const latest=chosen.at(-1),previous=chosen.at(-2),links=latest.lines.filter(l=>l.series?.length).map((l,i)=>{const old=previous.lines?.[i],assessment=contextComparison(l,old,latest,previous);return '<div class="ins-row"><span>'+H(catalog.find(x=>x.id===l.skillId)?.name||l.skillId)+'</span><span>'+compareLabel(assessment)+'<small>'+H(assessment.reasons[0]||assessment.cautions[0]||"Misma condición")+'</small></span></div>';}).join("");inner+=frameHTML("Qué es comparable",links);}
@@ -79,6 +80,7 @@ if(chosen.length>=2){const latest=chosen.at(-1),previous=chosen.at(-2),links=lat
 else if(mode==="tests"){const all=(state.tests||[]).filter(x=>withinDays(x.date,ui.insightRange||"90")),id=skillId,withId=all.filter(x=>x.skillId===id),variants=[...new Set(withId.map(x=>x.variant||"Estándar"))],variant=ui.insightVariant&&variants.includes(ui.insightVariant)?ui.insightVariant:variants[0]||"Estándar";
 const selected=withId.filter(x=>(x.variant||"Estándar")===variant).sort((a,b)=>day(a.date).localeCompare(day(b.date)));
 let pts=selected.map((t,i)=>({date:t.date,value:N(t.value),link:i===0?true:compareTests(t,selected[i-1]).ok,note:t.rir==null?"RIR no registrado":"RIR "+t.rir}));
+usedSample=!pts.length&&!!ui.insightDemo;
 inner='<div class="ins-controls"><label>Ejercicio '+select("insightSkill",catalog.map(x=>[x.id,x.name]),skillId)+'</label>'+(variants.length?'<label>Variante '+select("insightVariant",variants.map(x=>[x,x]),variant)+'</label>':"")+'</div>'+frameHTML("Pruebas de fuerza · "+H(skill.name),svgChart(pts.length?pts:ui.insightDemo?samplePoints("strength"):[],{unit:selected[0]?.unit==="s"?"segundos":"repeticiones",sample:!pts.length&&!!ui.insightDemo}),"Únicamente se unen pruebas con igual unidad, variante, carga, descanso similar, esfuerzo (RIR) y técnica.");
 inner+=frameHTML("Nueva prueba de referencia",
 '<p class="ins-note">Hazla descansado y registra exactamente las condiciones. No necesitas llegar al fallo.</p><div class="ins-controls ins-measure">'+
@@ -101,13 +103,14 @@ const metric=ui.strengthMetric||"first",items=all.flatMap(s=>(s.lines||[]).filte
 const isometric=items.length&&items.at(-1).l.unit==="s",choices=isometric?[["first","Primera serie (s)"],["total","Tiempo total (s)"]]:[["first","Primera serie"],["capacity","Reps + RIR"],["total","Repeticiones totales"]];
 const selectedMetric=choices.some(([key])=>key===metric)?metric:choices[0][0],pts=items.map(({s,l},i)=>{let first=l.series[0];let value=selectedMetric==="total"?l.series.reduce((n,z)=>n+N(isometric?z.seconds:z.reps),0):selectedMetric==="capacity"?finite(first.rir)?N(first.reps)+N(first.rir):null:N(isometric?first.seconds:first.reps);
 const prior=items[i-1];return {date:day(s.date),value,link:i===0||contextComparison(l,prior.l,s,prior.s).ok,note:(first.rir===null?"RIR desconocido":"RIR "+first.rir)+", variante "+l.variant};}).filter(p=>p.value!==null);
+usedSample=!pts.length&&!!ui.insightDemo;
 const last=items.at(-1),prev=items.at(-2),check=last&&prev?contextComparison(last.l,prev.l,last.s,prev.s):null;
 inner='<div class="ins-controls"><label>Movimiento '+select("insightSkill",catalog.map(x=>[x.id,x.name]),id)+'</label><label>Métrica '+select("strengthMetric",choices,selectedMetric)+'</label>'+(variants.length?'<label>Variante '+select("insightVariant",variants.map(x=>[x,x]),variant)+'</label>':"")+'</div>'+
 frameHTML(H(skill.name),svgChart(pts.length?pts:ui.insightDemo?samplePoints("strength"):[],{unit:isometric?"segundos":"repeticiones",sample:!pts.length&&!!ui.insightDemo}),"Puntos amarillos: registros; las líneas se interrumpen cuando cambian condiciones relevantes. La suma de repeticiones no equivale a fuerza máxima.");
 if(check){inner+=frameHTML("Últimas dos sesiones",compareLabel(check)+'<p class="ins-note">'+H(check.reasons.length?check.reasons.join(" · "):check.cautions.length?check.cautions.join(" · "):"Misma variante, serie, descanso, lastre y RIR comparable.")+'</p><div class="ins-row"><span>Última primera serie</span><strong>'+H(last.l.unit==="s"?round(N(last.l.series[0].seconds))+" s":round(N(last.l.series[0].reps))+" reps")+'</strong></div>');}
 if(last&&!isometric&&finite(last.s.weight))inner+='<p class="ins-note">Masa corporal + lastre registrado: '+round(N(last.s.weight)+N(last.l.load))+' kg. No equivale a la carga mecánica real del movimiento.</p>';
 }
-return controls+((ui.insightDemo&&!eligible.length&&mode!=="tests")||(ui.insightDemo&&mode==="tests"&&!(state.tests||[]).length)?sampleFlag():"")+inner+samplePrompt(ui);}
+return controls+(usedSample?sampleFlag():"")+inner+samplePrompt(ui);}
 function activitySection(state,sessions){const ui=state.ui,now=new Date(),target=N(ui.weeklyGoal,4);let month=String(ui.activityMonth||iso(now).slice(0,7));if(!/^\d{4}-\d{2}$/.test(month))month=iso(now).slice(0,7);
 const [yy,mm]=month.split("-").map(Number),start=new Date(yy,mm-1,1),lastDay=new Date(yy,mm,0).getDate(),offset=(start.getDay()+6)%7,counts=new Map();
 for(const s of sessions){const k=day(s.date);counts.set(k,(counts.get(k)||0)+1);}
