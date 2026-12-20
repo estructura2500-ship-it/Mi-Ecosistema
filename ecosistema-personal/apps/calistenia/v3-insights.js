@@ -121,7 +121,7 @@ const mmTable=Array.from({length:6},(_,i)=>{let d=new Date(now.getFullYear(),now
 const weeklyMean=recent.length/4,last=[...sessions].sort((a,b)=>day(b.date).localeCompare(day(a.date)))[0];
 let satisfied=weeks.filter(x=>x.value>=target).length;
 return '<div class="ins-kpis"><div><strong>'+thisMonth.length+'</strong><span>Sesiones del mes</span></div><div><strong>'+round(weeklyMean,1)+'</strong><span>Promedio por semana (28 días)</span></div><div><strong>'+satisfied+'/8</strong><span>Semanas con meta cumplida</span></div><div><strong>'+H(last?dateHuman(last.date):"—")+'</strong><span>Última sesión</span></div></div>'+
-'<div class="ins-grid">'+frameHTML("Calendario de actividad",'<div class="ins-controls"><label>Mes <input class="ins-select" type="month" data-i-select="activityMonth" value="'+H(month)+'"></label></div><div class="ins-calendar">'+html+'</div>',"Dorado: hubo una o más sesiones. Los descansos programados no son días perdidos.")+
+'<div class="ins-controls"><button class="primary" data-act="monthly-report">Ver resumen mensual · Imprimir / Guardar PDF</button></div><div class="ins-grid">'+frameHTML("Calendario de actividad",'<div class="ins-controls"><label>Mes <input class="ins-select" type="month" data-i-select="activityMonth" value="'+H(month)+'"></label></div><div class="ins-calendar">'+html+'</div>',"Dorado: hubo una o más sesiones. Los descansos programados no son días perdidos.")+
 frameHTML("Constancia por semanas",svgChart(weeks,{unit:"sesiones por semana",minZero:true}),"Meta semanal actual: "+target+" sesiones. Ajusta este objetivo desde Configuración.")+'</div>'+
 frameHTML("Evolución mensual",'<div class="ins-months">'+mmTable.map(x=>'<div class="ins-month-row"><span>'+H(x.name)+'</span><div class="ins-month-track"><span style="width:'+Math.min(100,x.count/Math.max(1,...mmTable.map(y=>y.count))*100)+'%"></span></div><strong>'+x.count+'</strong></div>').join("")+'</div>');}
 function measurements(state){const body=(state.body||[]).filter(x=>x&&day(x.date)).map(x=>({...x,date:day(x.date)})),daily=(state.weightLog||[]).filter(x=>x&&day(x.date)&&finite(x.weight)).map(x=>({...x,date:day(x.date)}));return {body,weightLog:daily};}
@@ -151,7 +151,35 @@ let boxes=frameHTML("Dominio del catálogo",'<div class="ins-kpis"><div><strong>
 const steps=frameHTML("Progresiones disponibles",'<div class="ins-progressions">'+(top.length?top.map(s=>'<div class="ins-row"><span>'+H(s.name)+'</span><span>'+H((s.siguientes||[]).map(id=>catalog.find(x=>x.id===id)?.name||id).join(" · ")||"Sin siguiente definida")+'</span></div>').join(""):'<div class="ins-empty">Marca habilidades dominadas o regístralas mientras entrenas para ver rutas de progresión.</div>')+'</div>',"El árbol propone direcciones posibles; avanzar depende de técnica, movilidad, síntomas y control, no solo de repeticiones.");
 const log=frameHTML("Hitos automáticos",achievements.map(([title,done])=>'<div class="ins-row"><span>'+H(title)+'</span><strong>'+ (done?"◆ Completado":"Pendiente")+'</strong></div>').join("")+(lastTitles.length?'<p class="ins-note">Tus últimos dominios: '+H(lastTitles.join(" · "))+'</p>':""));
 return boxes+'<div class="ins-grid">'+steps+log+'</div>';}
+
+function report(state,catalog,sessions){const ui=state.ui||{},m=/^\d{4}-\d{2}$/.test(ui.activityMonth||"")?ui.activityMonth:iso(new Date()).slice(0,7),month=sessions.filter(x=>day(x.date).startsWith(m)),prior=sessions.filter(x=>day(x.date)<m+"-01"),goal=N(ui.weeklyGoal,4);
+const title=new Date(m+"-15T12:00:00").toLocaleDateString("es-CO",{month:"long",year:"numeric"});
+let metrics=[],notes=[];
+const activeDays=new Set(month.map(s=>day(s.date))).size,workoutSeries=month.reduce((n,s)=>n+(s.lines||[]).reduce((q,l)=>q+(l.series||[]).length,0),0);
+const allKnown=month.flatMap(s=>(s.lines||[]).flatMap(l=>(l.series||[]).filter(z=>finite(z.pain)).map(z=>N(z.pain))));
+const peakPain=allKnown.length?Math.max(...allKnown):null,lowEnergy=month.filter(s=>finite(s.energy)&&N(s.energy)<=2).length;
+for(const s of month)for(const l of s.lines||[]){if(!l.series?.length)continue;const first=l.series[0];const prev=prior.slice().reverse().flatMap(p=>(p.lines||[]).filter(x=>x.skillId===l.skillId&&x.series?.length).map(x=>({l:x,s:p}))).find(x=>contextComparison(l,x.l,s,x.s).ok);
+if(!prev)continue;const cur=N(l.unit==="s"?first.seconds:first.reps),old=N(l.unit==="s"?prev.l.series[0].seconds:prev.l.series[0].reps);if(cur>old){metrics.push({name:catalog.find(x=>x.id===l.skillId)?.name||l.skillId,delta:cur-old,unit:l.unit==="s"?" segundos":" repeticiones",date:day(s.date)});}}
+metrics.sort((a,b)=>b.delta-a.delta);
+if(!month.length)notes.push("No hay sesiones registradas este mes. Empieza por completar tu rutina programada.");
+else if(month.length<4)notes.push("Todavía hay pocos entrenamientos. Mantén ejercicios, descansos y RIR similares para obtener comparaciones fiables.");
+else notes.push("Revisa primero las tendencias por ejercicio, no únicamente las repeticiones totales.");
+if(lowEnergy>=2)notes.push("Registraste "+lowEnergy+" sesiones con energía baja. Interpreta esas marcas con más contexto.");
+if(peakPain!=null&&peakPain>=5)notes.push("Se reportó molestia de "+peakPain+"/10. Prioriza variantes toleradas y consulta a un profesional si persiste o empeora.");
+if(month.length>=goal*4&&goal>0)notes.push("Tu constancia mensual supera la referencia de cuatro semanas de tu meta actual. La recuperación también forma parte del progreso.");
+const bd=(state.body||[]).filter(x=>day(x.date).startsWith(m)).sort((a,b)=>day(a.date).localeCompare(day(b.date)));
+let measures="Sin dos mediciones del mismo periodo para calcular cambios.",first=bd[0],last=bd.at(-1);
+if(bd.length>=2){const parts=[["weight","Peso"," kg"],["arm","Brazo"," cm"],["chest","Pecho"," cm"],["waist","Cintura"," cm"],["thigh","Muslo"," cm"]].filter(([k])=>finite(first[k])&&finite(last[k])).map(([k,name,unit])=>name+": "+((N(last[k])-N(first[k]))>=0?"+":"")+round(N(last[k])-N(first[k]),1)+unit);if(parts.length)measures=parts.join(" · ");}
+return '<article id="monthly-report" class="ins-report">'+
+'<div class="ins-report-tools"><button class="ghost" data-act="close-report">← Volver a Progreso</button><button class="primary" data-act="print-report">Imprimir / Guardar PDF</button></div>'+
+'<span class="label">CALISTENIA // SKILL LAB · REPORTE MENSUAL</span><h2>Resumen de '+H(title)+'</h2>'+
+'<div class="ins-kpis"><div><strong>'+month.length+'</strong><span>Sesiones</span></div><div><strong>'+activeDays+'</strong><span>Días de entrenamiento</span></div><div><strong>'+workoutSeries+'</strong><span>Series registradas</span></div><div><strong>'+H(metrics.length)+'</strong><span>Marcas comparables mejoradas</span></div></div>'+
+frameHTML("Mejoras registradas",metrics.length?metrics.slice(0,6).map(x=>'<div class="ins-row"><span>'+H(x.name)+'</span><strong>+'+H(round(x.delta,1))+H(x.unit)+'</strong></div>').join(""):'<p class="ins-note">Todavía no hay dos sesiones comparables de un mismo ejercicio con mejora documentada. Esto no significa que no hayas progresado.</p>',"Las mejoras de primera serie se evalúan frente a una sesión comparable previa. No son una medición directa de fuerza máxima.")+
+frameHTML("Cambios en medidas corporales",'<p>'+H(measures)+'</p>',"Dos mediciones aisladas no permiten distinguir con certeza músculo, agua o grasa.")+
+frameHTML("Observaciones y próximo paso",notes.map((x,i)=>'<p>'+(i+1)+'. '+H(x)+'</p>').join(""),"Recomendaciones orientativas basadas en los datos disponibles; no sustituyen evaluación profesional.")+
+'<footer class="ins-report-foot">Exportado desde Calistenia 3.1 · '+H(iso(new Date()))+' · Respaldo original conservado en el navegador.</footer></article>';}
 function render(state,catalog){const {sessions,suspects}=uniqueSessions(state),ui=state.ui||{},tab=ui.insightView||"fuerza",stats=summary(state,sessions);
+if(ui.reportOpen)return report(state,catalog,sessions);
 const tabs=[["fuerza","Fuerza"],["constancia","Constancia"],["cuerpo","Mi cuerpo"],["habilidades","Habilidades"]];
 let html='<div class="ins-overview"><div><span class="label">ANÁLISIS PERSONAL</span><h2>Tu evolución</h2><p>Compara movimientos, entrenamiento y medidas sin mezclar datos incompatibles.</p></div><div class="ins-kpis"><div><strong>'+stats.monthly+'</strong><span>Sesiones este mes</span></div><div><strong>'+round(stats.weekly,1)+'</strong><span>Media semanal (28 d)</span></div><div><strong>'+H(stats.latest?dateHuman(stats.latest.date):"—")+'</strong><span>Última sesión</span></div><div><strong>'+suspects.length+'</strong><span>Posibles duplicados filtrados</span></div></div></div>';
 if(suspects.length)html+='<div class="ins-warning"><strong>Revisión de migración:</strong> se detectaron '+suspects.length+' sesiones con mismo día y series idénticas procedentes de distintos sistemas. Se excluyen solo de estadísticas agregadas para evitar doble conteo; los registros originales no se borran.</div>';
