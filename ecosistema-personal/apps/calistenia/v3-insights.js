@@ -26,6 +26,7 @@ if(Math.abs(N(a.load)-N(b.load))>.25)reasons.push("Cambió el lastre");
 if(Math.abs(N(a.rest)-N(b.rest))>15)reasons.push("Cambió el descanso planificado");
 if((a.series||[]).length!==(b.series||[]).length)reasons.push("Cambió el número de series");
 if(sa&&sb&&lineIndex(sa,a.skillId)!==lineIndex(sb,b.skillId))reasons.push("Cambió el orden del ejercicio");
+if(sa&&sb){const ix=lineIndex(sa,a.skillId),iy=lineIndex(sb,b.skillId);if(ix>=0&&iy>=0&&ix===iy&&ix>0){const pa=(sa.lines||[]).slice(0,ix).map(x=>x.skillId+"|"+x.unit+"|"+x.series.length).join(";"),pb=(sb.lines||[]).slice(0,iy).map(x=>x.skillId+"|"+x.unit+"|"+x.series.length).join(";");if(pa!==pb)reasons.push("Cambió el trabajo antes del ejercicio");}}
 if(a.series?.some(x=>x.quality!=="limpia")||b.series?.some(x=>x.quality!=="limpia"))reasons.push("Técnica distinta o no documentada");
 if(a.series?.some(x=>!finite(x.rir))||b.series?.some(x=>!finite(x.rir)))reasons.push("Faltan registros del RIR");
 else if(a.series?.length&&b.series?.length){const r1=avg(a.series.map(x=>N(x.rir))),r2=avg(b.series.map(x=>N(x.rir)));if(Math.abs(r1-r2)>1)reasons.push("Cambió el esfuerzo (RIR)");}
@@ -106,7 +107,7 @@ const prior=items[i-1];return {date:day(s.date),value,link:i===0||contextCompari
 usedSample=!pts.length&&!!ui.insightDemo;
 const last=items.at(-1),prev=items.at(-2),check=last&&prev?contextComparison(last.l,prev.l,last.s,prev.s):null;
 inner='<div class="ins-controls"><label>Movimiento '+select("insightSkill",catalog.map(x=>[x.id,x.name]),id)+'</label><label>Métrica '+select("strengthMetric",choices,selectedMetric)+'</label>'+(variants.length?'<label>Variante '+select("insightVariant",variants.map(x=>[x,x]),variant)+'</label>':"")+'</div>'+
-frameHTML(H(skill.name),svgChart(pts.length?pts:ui.insightDemo?samplePoints("strength"):[],{unit:isometric?"segundos":"repeticiones",sample:!pts.length&&!!ui.insightDemo}),"Puntos amarillos: registros; las líneas se interrumpen cuando cambian condiciones relevantes. La suma de repeticiones no equivale a fuerza máxima.");
+frameHTML(H(skill.name),svgChart(pts.length?pts:ui.insightDemo?samplePoints("strength"):[],{unit:isometric?"segundos":"repeticiones",sample:!pts.length&&!!ui.insightDemo}),"Puntos amarillos: registros. Las líneas se interrumpen si cambian condiciones importantes. Reps + RIR es una estimación orientativa; el total de repeticiones no equivale a fuerza máxima.");
 if(check){inner+=frameHTML("Últimas dos sesiones",compareLabel(check)+'<p class="ins-note">'+H(check.reasons.length?check.reasons.join(" · "):check.cautions.length?check.cautions.join(" · "):"Misma variante, serie, descanso, lastre y RIR comparable.")+'</p><div class="ins-row"><span>Última primera serie</span><strong>'+H(last.l.unit==="s"?round(N(last.l.series[0].seconds))+" s":round(N(last.l.series[0].reps))+" reps")+'</strong></div>');}
 if(last&&!isometric&&finite(last.s.weight))inner+='<p class="ins-note">Masa corporal + lastre registrado: '+round(N(last.s.weight)+N(last.l.load))+' kg. No equivale a la carga mecánica real del movimiento.</p>';
 }
@@ -152,7 +153,7 @@ const steps=frameHTML("Progresiones disponibles",'<div class="ins-progressions">
 const log=frameHTML("Hitos automáticos",achievements.map(([title,done])=>'<div class="ins-row"><span>'+H(title)+'</span><strong>'+ (done?"◆ Completado":"Pendiente")+'</strong></div>').join("")+(lastTitles.length?'<p class="ins-note">Tus últimos dominios: '+H(lastTitles.join(" · "))+'</p>':""));
 return boxes+'<div class="ins-grid">'+steps+log+'</div>';}
 
-function report(state,catalog,sessions){const ui=state.ui||{},m=/^\d{4}-\d{2}$/.test(ui.activityMonth||"")?ui.activityMonth:iso(new Date()).slice(0,7),month=sessions.filter(x=>day(x.date).startsWith(m)),prior=sessions.filter(x=>day(x.date)<m+"-01"),goal=N(ui.weeklyGoal,4);
+function report(state,catalog,sessions){const ui=state.ui||{},m=/^\d{4}-\d{2}$/.test(ui.activityMonth||"")?ui.activityMonth:iso(new Date()).slice(0,7),month=sessions.filter(x=>day(x.date).startsWith(m)),prior=sessions.filter(x=>day(x.date)<m+"-01").sort((a,b)=>day(a.date).localeCompare(day(b.date))),goal=N(ui.weeklyGoal,4);
 const title=new Date(m+"-15T12:00:00").toLocaleDateString("es-CO",{month:"long",year:"numeric"});
 let metrics=[],notes=[];
 const activeDays=new Set(month.map(s=>day(s.date))).size,workoutSeries=month.reduce((n,s)=>n+(s.lines||[]).reduce((q,l)=>q+(l.series||[]).length,0),0);
