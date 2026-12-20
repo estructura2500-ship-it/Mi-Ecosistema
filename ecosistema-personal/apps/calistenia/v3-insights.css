@@ -47,3 +47,24 @@
 @media(max-width:800px){.ins-grid{grid-template-columns:1fr}.ins-controls{gap:8px}.ins-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ins-tabs{gap:5px}.ins-tabs button{padding:10px 5px;font-size:12px}}
 @media(max-width:450px){.ins-overview{padding:16px}.ins-card{padding:15px}.ins-controls label{min-width:100%;flex:auto}.ins-controls .primary{width:100%}.ins-controls .ins-select{width:100%}.ins-tabs button{font-size:11px;min-height:44px}.ins-calendar{gap:4px}.ins-day{border-radius:6px;font-size:11px}.ins-kpis strong{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.ins-tabs button,.ins-chart *{transition:none!important;animation:none!important}}
+.ins-report{margin:12px 0 25px;padding:20px;background:linear-gradient(135deg,#221f19,#121410);border:1px solid #645237;border-radius:17px}
+.ins-report h2{font-size:clamp(25px,4vw,35px);margin:5px 0 18px}
+.ins-report-tools{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.ins-report-foot{color:var(--muted);font-size:11px;border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+@media print{
+@page{size:A4;margin:14mm}
+body,html{background:#fff!important;color:#161616!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.top,.foot,.intro,#settings-panel,#toast,.ins-report-tools{display:none!important}
+.shell{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+main{padding:0!important}
+#page-hoy,#page-entrenar,#page-habilidades{display:none!important}
+#page-progreso{display:block!important}
+.ins-report{background:#fff!important;border:0!important;padding:0!important}
+.ins-report h2,.ins-report h3,.ins-report p,.ins-report strong,.ins-report .label{color:#161616!important}
+.ins-card{background:#fff!important;border:1px solid #aaa!important;break-inside:avoid;page-break-inside:avoid}
+.ins-kpis>div{background:#fafafa!important;border:1px solid #bbb!important}
+.ins-kpis strong,.ins-kpis span,.ins-note,.ins-report-foot{color:#333!important}
+.ins-row{border-color:#ccc!important}.ins-row strong{color:#111!important}
+.ins-status{color:#111!important;background:#eee!important}
+.ins-report-foot{border-color:#ccc!important}
+}
