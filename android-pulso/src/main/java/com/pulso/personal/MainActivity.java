@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView v,String url){if(!trusted(url))return;planToken=java.util.UUID.randomUUID().toString();ready=true;alarmStatus();installListener();consumeIntent(getIntent());}
   });
   updates=new UpdateManager(this);
-  web.loadUrl(URL+"?view=plan&controls=8");handler.post(poll);
+  web.loadUrl(URL+"?view=plan&controls=9");handler.post(poll);
  }
  void paintAppearance(){
   if(state!=null&&!state.optBoolean("locked")&&state.has("skyMode")){
@@ -192,7 +192,9 @@ public class MainActivity extends Activity {
  }
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(current.get()==this){current.clear();stateAt=0;}if(web!=null)web.destroy();super.onDestroy();}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);consumeIntent(i);}
- void consumeIntent(Intent i){if((updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false))||!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if(("finish-session".equals(action)||"restart-session".equals(action)||"discard-session".equals(action))&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
+ void consumeIntent(Intent i){if(i!=null&&i.getBooleanExtra("quickLaunch",false)&&ready&&state!=null&&!state.optBoolean("locked",false)&&(updates==null||!updates.isRequired())){
+  i.removeExtra("quickLaunch");startActivity(new Intent(this,QuickActivity.class));return;
+ }if((updates!=null&&updates.isRequired())||(state!=null&&state.optBoolean("locked",false))||!ready||i==null||!OVERLAY_TOKEN.equals(i.getStringExtra("overlayToken")))return;String action=i.getStringExtra("action"),kind=i.getStringExtra("kind");if(action!=null){if(("finish-session".equals(action)||"restart-session".equals(action)||"discard-session".equals(action))&&!send(action,kind,0))return;i.removeExtra("action");i.removeExtra("kind");if("open-task".equals(action))navigate("plan");}}
  void feedback(String message){clockFeedback=message;clockFeedbackAt=SystemClock.elapsedRealtime();if(!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
  boolean send(String action,String kind,int minutes){
   if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl()))return false;
@@ -219,6 +221,22 @@ public class MainActivity extends Activity {
    handler.postDelayed(()->{if(token.equals(commandToken)){commandToken="";clockCommandPending=false;feedback("Sin confirmación. Abre PULSO y comprueba el reloj antes de repetir.");}},12000);
    return true;
   }catch(Exception e){clockCommandPending=false;commandToken="";return false;}
+ }
+ void sendQuick(JSONObject cmd,java.util.function.Consumer<JSONObject> done){
+  if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl())||clockCommandPending){
+   try{done.accept(new JSONObject().put("ok",false).put("error","Abre PULSO y espera a que cargue la sesión."));}catch(Exception ignored){}return;
+  }
+  try{
+   if(!cmd.has("action"))cmd.put("action","quick-start");
+   cmd.put("requestId",java.util.UUID.randomUUID().toString());
+   clockCommandPending=true;clockStateGeneration++;
+   web.evaluateJavascript("(function(){return typeof window.PulsoClockCommand==='function'?window.PulsoClockCommand("+cmd.toString()+"):{ok:false,error:'Actualiza PULSO'};})()",raw->{
+    clockCommandPending=false;
+    try{JSONObject reply=new JSONObject(raw),updated=reply.optJSONObject("state");if(updated!=null){state=updated;stateAt=SystemClock.elapsedRealtime();}
+     installListener();done.accept(reply);
+    }catch(Exception e){try{done.accept(new JSONObject().put("ok",false).put("error","No se pudo confirmar el inicio. Abre PULSO y comprueba el reloj."));}catch(Exception ignored){}}
+   });
+  }catch(Exception e){clockCommandPending=false;try{done.accept(new JSONObject().put("ok",false).put("error","No se pudo iniciar."));}catch(Exception ignored){}}
  }
  boolean step(JSONObject task,JSONObject step,boolean done){if((updates!=null&&updates.isRequired())||state==null||state.optBoolean("locked",false)||!ready||!trusted(web.getUrl())||SystemClock.elapsedRealtime()-stateAt>7000)return false;try{
   JSONObject cmd=new JSONObject().put("source","PULSO_FLOAT_EXTENSION_V2").put("action","update-task-step").put("id",task.getString("id")).put("date",task.getString("date")).put("stepId",step.getString("id")).put("done",done).put("requestId",java.util.UUID.randomUUID().toString());

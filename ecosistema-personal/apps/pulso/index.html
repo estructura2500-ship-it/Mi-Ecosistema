@@ -2419,6 +2419,7 @@ function publishPulsoStateV2(objectiveEdit=null){
  taskId:floatingTaskId(t),stamp:pulsoClockStamp(t),area:String(t.area||'Estructura'),date:t.date||nowDate()}:null;
  const state={version:2,skyMode:skyMode(),tone:document.documentElement.dataset.tone,date:nowDate(),sessionView:db.settings.sessionView||'timer',
  timer:summarize(db.timer,'timer'),stopwatch:summarize(db.stopwatch,'stopwatch'),
+ areas:db.areas,occasions:occasionChoices(),
  tasks:[...new Set([nowDate(),db.timer?.date].filter(Boolean))].flatMap(date=>dayTasks(date).filter(t=>date===nowDate()||t.id===db.timer?.taskId).flatMap(timerChoices).map(t=>({id:t.id,date,title:t.title,objective:String(t.objective||''),steps:pulsoTaskSteps(t),area:t.area,estimate:num(t.estimate),done:!!t.done,required:!!t.required})))};
  if(objectiveEdit)state.objectiveEdit=objectiveEdit;
  try{window.postMessage({source:'PULSO_APP_TIMER_V2',state},location.origin)}catch(e){}
@@ -3403,7 +3404,30 @@ function executePulsoClockCommand(c){
  let ok=false,error='';
  try{
   const t=db[kind],old=t?{...t}:null;
-  if(action==='start-stopwatch'&&kind==='stopwatch'){
+  if(action==='quick-start'){
+   if(db.timer||db.stopwatch){const busy=db.timer||db.stopwatch;error='Ya hay un reloj activo o pausado: '+(busy.title||'sesión')+'. Guárdalo o descártalo antes.';}
+   else if(!['timer','stopwatch'].includes(c.kind)){error='Selecciona temporizador o cronómetro.';}
+   else if(c.quickType==='task'){
+    const {task,step}=timerChoice(nowDate(),String(c.taskId||''));
+    if(!task||task.done||(step&&step.done)||(!step&&task.superTask))error='La actividad ya no está disponible. Vuelve a seleccionarla.';
+    else{
+     const rows=db.sessions.filter(r=>r.taskId===task.id&&(!step||r.stepId===step.id));
+     const {minimum,used,remaining}=activityBudget(task,step,rows);
+     ok=startLinkedClock(c.kind,{taskId:task.id,stepId:step?.id||null,area:task.area,objective:task.objective||'',title:stepTitle(task,step),minimumSeconds:minimum,priorSeconds:used},remaining||minimum);
+    }
+   }else if(c.quickType==='occasion'){
+    const title=String(c.title||'').trim().replace(/\s+/g,' '),area=String(c.area||''),mins=Number(c.minutes);
+    if(!title||title.length>90||!db.areas.includes(area))error='Revisa el nombre y el área.';
+    else if(!Number.isInteger(mins)||mins<0||mins>1440||(c.kind==='timer'&&mins<1))error='Escribe una duración entre 1 y 1440 minutos.';
+    else{
+     const old=db.occasions,oldVersion=db.ocPeopleVersion,oldPeople=db.ocPeople;
+     if(c.pin){const menu=occasionChoices().slice();if(!menu.some(x=>occasionKey(x.title)===occasionKey(title)))menu.push({title,area});db.ocPeople=knownPeople();db.occasions=menu;db.ocPeopleVersion=1;}
+     ok=startLinkedClock(c.kind,{title,area,objective:'Actividades ocasionales',minimumSeconds:mins*60,occasion:{id:aid(),people:[],note:'',oneDay:!c.pin}},mins*60);
+     if(!ok){db.occasions=old;db.ocPeopleVersion=oldVersion;db.ocPeople=oldPeople;}
+    }
+   }else error='Selecciona una actividad.';
+   if(!ok&&!error)error='No se pudo iniciar el reloj. Revisa el almacenamiento y vuelve a intentarlo.';
+  }else if(action==='start-stopwatch'&&kind==='stopwatch'){
    // A delayed second tap must never replace or save an existing stopwatch.
    if(t)ok=true;
    else ok=startGeneralStopwatch();

@@ -101,6 +101,7 @@ public class ClockService extends Service{
     }
    }
   });
+  topAction(head,control("+","Actividad rápida",PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE,()->startActivity(new Intent(this,QuickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))));
   topAction(head,control("↗","Abrir PULSO",PulsoSkin.BLUE,PulsoSkin.BLUE_SURFACE,PulsoSkin.BLUE_STROKE,()->open("open-task","timer")));
   topAction(head,control("×","Cerrar los relojes flotantes",PulsoSkin.RED,PulsoSkin.RED_SURFACE,PulsoSkin.RED_STROKE,()->stopSelf()));
   topAction(head,control("⚙","Tamaño del reloj",PulsoSkin.BLUE,PulsoSkin.PANEL,PulsoSkin.STROKE,()->settings()));
